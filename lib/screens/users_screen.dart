@@ -10,12 +10,11 @@ class UsersScreen extends StatefulWidget {
 }
 
 class _UsersScreenState extends State<UsersScreen> {
-  late TextEditingController _searchControllerID;
-  late TextEditingController _searchControllerName;
+  late TextEditingController _searchController;
 
   final List<Map<String, dynamic>> users = [
     {
-      'id': 'EQ-0001',
+      'id': 'EQ-55021',
       'name': 'Jose Diaz',
       'email': 'jose@example.com',
       'department': 'Sistemas',
@@ -23,10 +22,34 @@ class _UsersScreenState extends State<UsersScreen> {
       'socialReason': 'Empresa A',
       'receipts': [
         {
-          'id': 'RES-2024-001',
-          'date': '01/04/2024',
-          'status': 'activo',
-          'items': 5,
+          'folio': 'RES-2024-001',
+          'archivo': 'ARCH-001',
+          'descripcion': 'Laptop Dell Latitude 5440',
+          'empresaTitular': 'Empresa A',
+          'noSerie': 'DL5440-88921',
+          'noInterno': 'INT-1001',
+          'estatus': 'Activo',
+          'fechaResguardo': '01/04/2024',
+          'observaciones': 'Equipo asignado para actividades administrativas.',
+          'tipoMovimiento': 'Asignacion',
+          'fechaDevolucion': 'Pendiente',
+          'tipoPrestamo': 'Interno',
+          'usuarioAlta': 'Administrador TI',
+        },
+        {
+          'folio': 'RES-2024-015',
+          'archivo': 'ARCH-002',
+          'descripcion': 'Monitor Samsung 24"',
+          'empresaTitular': 'Empresa A',
+          'noSerie': 'SMS24-44321',
+          'noInterno': 'INT-1002',
+          'estatus': 'Activo',
+          'fechaResguardo': '12/04/2024',
+          'observaciones': 'Monitor adicional para estacion de trabajo.',
+          'tipoMovimiento': 'Prestamo',
+          'fechaDevolucion': '30/12/2026',
+          'tipoPrestamo': 'Temporal',
+          'usuarioAlta': 'Soporte Sistemas',
         }
       ],
     },
@@ -39,10 +62,19 @@ class _UsersScreenState extends State<UsersScreen> {
       'socialReason': 'Empresa B',
       'receipts': [
         {
-          'id': 'RES-2024-002',
-          'date': '30/03/2024',
-          'status': 'pendiente',
-          'items': 3,
+          'folio': 'RES-2024-002',
+          'archivo': 'ARCH-101',
+          'descripcion': 'iPhone 14',
+          'empresaTitular': 'Empresa B',
+          'noSerie': 'APL-IP14-9901',
+          'noInterno': 'INT-2010',
+          'estatus': 'Pendiente',
+          'fechaResguardo': '30/03/2024',
+          'observaciones': 'Pendiente de firma fisica del resguardo.',
+          'tipoMovimiento': 'Asignacion',
+          'fechaDevolucion': 'N/A',
+          'tipoPrestamo': 'Permanente',
+          'usuarioAlta': 'Capital Humano',
         }
       ],
     },
@@ -55,10 +87,34 @@ class _UsersScreenState extends State<UsersScreen> {
       'socialReason': 'Empresa C',
       'receipts': [
         {
-          'id': 'RES-2024-003',
-          'date': '28/03/2024',
-          'status': 'activo',
-          'items': 7,
+          'folio': 'RES-2024-003',
+          'archivo': 'ARCH-220',
+          'descripcion': 'Radio de comunicacion Motorola',
+          'empresaTitular': 'Empresa C',
+          'noSerie': 'MTR-77882',
+          'noInterno': 'INT-3050',
+          'estatus': 'Activo',
+          'fechaResguardo': '28/03/2024',
+          'observaciones': 'Uso en operacion de planta turno nocturno.',
+          'tipoMovimiento': 'Prestamo',
+          'fechaDevolucion': '15/05/2026',
+          'tipoPrestamo': 'Operativo',
+          'usuarioAlta': 'Operaciones',
+        },
+        {
+          'folio': 'RES-2024-009',
+          'archivo': 'ARCH-224',
+          'descripcion': 'Tableta Samsung Galaxy Tab',
+          'empresaTitular': 'Empresa C',
+          'noSerie': 'SGT-55410',
+          'noInterno': 'INT-3054',
+          'estatus': 'Devuelto',
+          'fechaResguardo': '05/02/2024',
+          'observaciones': 'Equipo regresado en buenas condiciones.',
+          'tipoMovimiento': 'Devolucion',
+          'fechaDevolucion': '20/03/2024',
+          'tipoPrestamo': 'Temporal',
+          'usuarioAlta': 'Operaciones',
         }
       ],
     },
@@ -69,28 +125,26 @@ class _UsersScreenState extends State<UsersScreen> {
   @override
   void initState() {
     super.initState();
-    _searchControllerID = TextEditingController();
-    _searchControllerName = TextEditingController();
+    _searchController = TextEditingController();
     filteredUsers = users;
   }
 
   @override
   void dispose() {
-    _searchControllerID.dispose();
-    _searchControllerName.dispose();
+    _searchController.dispose();
     super.dispose();
   }
 
   void _filterUsers() {
-    final idQuery = _searchControllerID.text.toLowerCase();
-    final nameQuery = _searchControllerName.text.toLowerCase();
+    final query = _searchController.text.toLowerCase().trim();
 
     setState(() {
       filteredUsers = users.where((user) {
-        final matchesID = user['id'].toString().toLowerCase().contains(idQuery);
-        final matchesName = user['name'].toString().toLowerCase().contains(nameQuery);
-        return (idQuery.isEmpty || matchesID) &&
-            (nameQuery.isEmpty || matchesName);
+        final matchesID = user['id'].toString().toLowerCase().contains(query);
+        final matchesName = user['name'].toString().toLowerCase().contains(
+          query,
+        );
+        return query.isEmpty || matchesID || matchesName;
       }).toList();
     });
   }
@@ -100,8 +154,8 @@ class _UsersScreenState extends State<UsersScreen> {
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: Colors.white,
-        title: const Text('Cerrar Sesión'),
-        content: const Text('¿Estás seguro de que deseas cerrar sesión?'),
+        title: const Text('Cerrar Sesion'),
+        content: const Text('Estas seguro de que deseas cerrar sesion?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
@@ -113,7 +167,7 @@ class _UsersScreenState extends State<UsersScreen> {
               Navigator.pushReplacementNamed(context, '/login');
             },
             child: const Text(
-              'Cerrar Sesión',
+              'Cerrar Sesion',
               style: TextStyle(color: AppColors.error),
             ),
           ),
@@ -131,7 +185,7 @@ class _UsersScreenState extends State<UsersScreen> {
           IconButton(
             icon: const Icon(Icons.logout),
             onPressed: _logout,
-            tooltip: 'Cerrar sesión',
+            tooltip: 'Cerrar sesion',
           ),
         ],
       ),
@@ -142,27 +196,14 @@ class _UsersScreenState extends State<UsersScreen> {
             padding: const EdgeInsets.all(16),
             child: Column(
               children: [
-                // Buscador por ID
                 CustomTextField(
                   label: 'No. ID/Nombre',
-                  hint: 'Buscar por ID...',
-                  controller: _searchControllerID,
+                  hint: 'Buscar por No. ID o nombre...',
+                  controller: _searchController,
                   prefixIcon: Icons.search,
                   onChanged: (_) => _filterUsers(),
                 ),
-                const SizedBox(height: 16),
-
-                // Buscador por Nombre
-                CustomTextField(
-                  label: 'Usuarios',
-                  hint: 'Buscar por nombre...',
-                  controller: _searchControllerName,
-                  prefixIcon: Icons.person_search,
-                  onChanged: (_) => _filterUsers(),
-                ),
                 const SizedBox(height: 24),
-
-                // Lista de usuarios
                 if (filteredUsers.isEmpty)
                   Container(
                     padding: const EdgeInsets.all(32),
@@ -213,6 +254,274 @@ class _UserCard extends StatefulWidget {
 class _UserCardState extends State<_UserCard> {
   bool _isExpanded = false;
 
+  List<Map<String, dynamic>> get _receipts {
+    final receipts = widget.user['receipts'];
+    if (receipts is List) {
+      return receipts.whereType<Map<String, dynamic>>().toList();
+    }
+    return [];
+  }
+
+  void _showReceiptDetails(Map<String, dynamic> receipt) {
+    showDialog(
+      context: context,
+      builder: (context) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.all(20),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560, maxHeight: 640),
+          child: Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(24),
+              color: Colors.white,
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withOpacity(0.18),
+                  blurRadius: 28,
+                  offset: const Offset(0, 18),
+                ),
+              ],
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  padding: const EdgeInsets.fromLTRB(20, 20, 12, 20),
+                  decoration: BoxDecoration(
+                    borderRadius: const BorderRadius.vertical(
+                      top: Radius.circular(24),
+                    ),
+                    gradient: LinearGradient(
+                      colors: [
+                        AppColors.primaryBlue,
+                        AppColors.primaryBlue.withOpacity(0.78),
+                      ],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(
+                          color: Colors.white.withOpacity(0.16),
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: const Icon(
+                          Icons.description_outlined,
+                          color: Colors.white,
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              receipt['folio']?.toString() ??
+                                  'Detalle de resguardo',
+                              style: const TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.white,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              receipt['descripcion']?.toString() ?? '',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: Colors.white.withOpacity(0.88),
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            _buildStatusChip(
+                              receipt['estatus']?.toString() ?? '',
+                              isLight: true,
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () => Navigator.pop(context),
+                        icon: const Icon(Icons.close, color: Colors.white),
+                      ),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(20, 18, 20, 8),
+                    child: Column(
+                      children: [
+                        _DetailSection(
+                          title: 'Informacion general',
+                          icon: Icons.inventory_2_outlined,
+                          children: [
+                            _InfoRow(
+                              'Folio:',
+                              receipt['folio']?.toString() ?? '',
+                            ),
+                            _InfoRow(
+                              'Archivo:',
+                              receipt['archivo']?.toString() ?? '',
+                            ),
+                            _InfoRow(
+                              'Descripcion Art.:',
+                              receipt['descripcion']?.toString() ?? '',
+                            ),
+                            _InfoRow(
+                              'Empresa Titular:',
+                              receipt['empresaTitular']?.toString() ?? '',
+                            ),
+                            _InfoRow(
+                              'No. Serie:',
+                              receipt['noSerie']?.toString() ?? '',
+                            ),
+                            _InfoRow(
+                              'No. Interno:',
+                              receipt['noInterno']?.toString() ?? '',
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                        _DetailSection(
+                          title: 'Seguimiento',
+                          icon: Icons.history_toggle_off,
+                          children: [
+                            _InfoRow(
+                              'Estatus:',
+                              receipt['estatus']?.toString() ?? '',
+                            ),
+                            _InfoRow(
+                              'Fecha Resguardo:',
+                              receipt['fechaResguardo']?.toString() ?? '',
+                            ),
+                            _InfoRow(
+                              'Tipo Movimiento:',
+                              receipt['tipoMovimiento']?.toString() ?? '',
+                            ),
+                            _InfoRow(
+                              'Fecha Devolucion:',
+                              receipt['fechaDevolucion']?.toString() ?? '',
+                            ),
+                            _InfoRow(
+                              'Tipo Prestamo:',
+                              receipt['tipoPrestamo']?.toString() ?? '',
+                            ),
+                            _InfoRow(
+                              'Usuario Alta:',
+                              receipt['usuarioAlta']?.toString() ?? '',
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                        _DetailSection(
+                          title: 'Observaciones',
+                          icon: Icons.sticky_note_2_outlined,
+                          children: [
+                            _InfoRow(
+                              'Detalle:',
+                              receipt['observaciones']?.toString() ?? '',
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+                  decoration: BoxDecoration(
+                    color: Colors.grey[50],
+                    borderRadius: const BorderRadius.vertical(
+                      bottom: Radius.circular(24),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () {},
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            side: BorderSide(
+                              color: AppColors.primaryBlue.withOpacity(0.35),
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                          icon: const Icon(Icons.visibility_outlined),
+                          label: const Text('Visualizar documento'),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: ElevatedButton.icon(
+                          onPressed: () {},
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.primaryBlue,
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                          icon: const Icon(Icons.edit_outlined),
+                          label: const Text('Editar'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStatusChip(String status, {bool isLight = false}) {
+    final normalizedStatus = status.toLowerCase();
+    Color backgroundColor = AppColors.warning.withOpacity(0.2);
+    Color textColor = AppColors.warning;
+
+    if (normalizedStatus == 'activo') {
+      backgroundColor = AppColors.success.withOpacity(0.2);
+      textColor = AppColors.success;
+    } else if (normalizedStatus == 'devuelto') {
+      backgroundColor = AppColors.primaryBlue.withOpacity(0.15);
+      textColor = AppColors.primaryBlue;
+    }
+
+    if (isLight) {
+      backgroundColor = Colors.white.withOpacity(0.18);
+      textColor = Colors.white;
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(999),
+        color: backgroundColor,
+      ),
+      child: Text(
+        status,
+        style: TextStyle(
+          fontSize: 10,
+          color: textColor,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -252,7 +561,7 @@ class _UserCardState extends State<_UserCard> {
             ),
             subtitle: Text(
               widget.user['id'],
-              style: TextStyle(
+              style: const TextStyle(
                 fontSize: 12,
                 color: AppColors.primaryBlue,
               ),
@@ -280,80 +589,163 @@ class _UserCardState extends State<_UserCard> {
                   _InfoRow('Email:', widget.user['email']),
                   _InfoRow('Departamento:', widget.user['department']),
                   _InfoRow('Puesto:', widget.user['position']),
-                  _InfoRow('Razón Social:', widget.user['socialReason']),
+                  _InfoRow('Razon Social:', widget.user['socialReason']),
                   const SizedBox(height: 12),
-                  Text(
-                    'Resguardos:',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.grey[600],
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  ...?widget.user['receipts']?.map<Widget>((receipt) {
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(8),
-                          color: Colors.grey[100],
+                  Row(
+                    children: [
+                      Text(
+                        'Resguardos:',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.grey[600],
                         ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        '${_receipts.length}',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.primaryBlue,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  ..._receipts.map((receipt) {
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(12),
+                          color: Colors.grey[100],
+                          border: Border.all(
+                            color: AppColors.primaryBlue.withOpacity(0.08),
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    receipt['id'],
-                                    style: const TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.bold,
-                                    ),
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        receipt['folio']?.toString() ?? '',
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.bold,
+                                          color: AppColors.darkText,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        receipt['descripcion']?.toString() ?? '',
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          color: Colors.grey[700],
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                  Text(
-                                    receipt['date'],
-                                    style: TextStyle(
-                                      fontSize: 10,
-                                      color: Colors.grey[600],
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 4,
-                              ),
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(4),
-                                color: receipt['status'] == 'activo'
-                                    ? AppColors.success.withOpacity(0.2)
-                                    : AppColors.warning.withOpacity(0.2),
-                              ),
-                              child: Text(
-                                receipt['status'],
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  color: receipt['status'] == 'activo'
-                                      ? AppColors.success
-                                      : AppColors.warning,
-                                  fontWeight: FontWeight.bold,
                                 ),
+                                const SizedBox(width: 8),
+                                _buildStatusChip(
+                                  receipt['estatus']?.toString() ?? '',
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            Wrap(
+                              spacing: 12,
+                              runSpacing: 6,
+                              children: [
+                                _ReceiptMetaItem(
+                                  label: 'Archivo',
+                                  value: receipt['archivo']?.toString() ?? '',
+                                ),
+                                _ReceiptMetaItem(
+                                  label: 'No. Serie',
+                                  value: receipt['noSerie']?.toString() ?? '',
+                                ),
+                                _ReceiptMetaItem(
+                                  label: 'Fecha',
+                                  value: receipt['fechaResguardo']?.toString() ??
+                                      '',
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: OutlinedButton.icon(
+                                onPressed: () => _showReceiptDetails(receipt),
+                                icon: const Icon(Icons.visibility_outlined),
+                                label: const Text('Detalles'),
                               ),
                             ),
                           ],
                         ),
                       ),
                     );
-                  }).toList() ?? [],
+                  }),
                 ],
               ),
             ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DetailSection extends StatelessWidget {
+  final String title;
+  final IconData icon;
+  final List<Widget> children;
+
+  const _DetailSection({
+    required this.title,
+    required this.icon,
+    required this.children,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.grey[50],
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: AppColors.primaryBlue.withOpacity(0.08),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, size: 18, color: AppColors.primaryBlue),
+              const SizedBox(width: 8),
+              Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.darkText,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          ...children,
         ],
       ),
     );
@@ -393,6 +785,38 @@ class _InfoRow extends StatelessWidget {
               ),
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ReceiptMetaItem extends StatelessWidget {
+  final String label;
+  final String value;
+
+  const _ReceiptMetaItem({
+    required this.label,
+    required this.value,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return RichText(
+      text: TextSpan(
+        style: TextStyle(
+          fontSize: 11,
+          color: Colors.grey[700],
+        ),
+        children: [
+          TextSpan(
+            text: '$label: ',
+            style: const TextStyle(
+              fontWeight: FontWeight.w600,
+              color: AppColors.darkText,
+            ),
+          ),
+          TextSpan(text: value),
         ],
       ),
     );

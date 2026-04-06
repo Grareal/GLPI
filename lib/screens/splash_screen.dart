@@ -1,6 +1,9 @@
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+
 import '../themes/app_colors.dart';
-import '../widgets/index.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -11,30 +14,60 @@ class SplashScreen extends StatefulWidget {
 
 class _SplashScreenState extends State<SplashScreen>
     with SingleTickerProviderStateMixin {
-  late AnimationController _controller;
-  late Animation<double> _fadeAnimation;
-  late Animation<double> _scaleAnimation;
+  late final AnimationController _controller;
+  late final Animation<double> _backgroundShift;
+  late final Animation<double> _logoScale;
+  late final Animation<double> _logoGlow;
+  late final Animation<double> _contentFade;
+  late final Animation<Offset> _contentSlide;
+  Timer? _navigationTimer;
 
   @override
   void initState() {
     super.initState();
     _controller = AnimationController(
-      duration: const Duration(seconds: 3),
       vsync: this,
+      duration: const Duration(milliseconds: 3400),
     );
 
-    _fadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(parent: _controller, curve: Curves.easeIn),
+    _backgroundShift = CurvedAnimation(
+      parent: _controller,
+      curve: const Interval(0.0, 1.0, curve: Curves.easeInOutSine),
     );
 
-    _scaleAnimation = Tween<double>(begin: 0.5, end: 1.0).animate(
-      CurvedAnimation(parent: _controller, curve: Curves.elasticOut),
+    _logoScale = Tween<double>(begin: 0.72, end: 1.0).animate(
+      CurvedAnimation(
+        parent: _controller,
+        curve: const Interval(0.12, 0.52, curve: Curves.elasticOut),
+      ),
+    );
+
+    _logoGlow = Tween<double>(begin: 0.3, end: 1.0).animate(
+      CurvedAnimation(
+        parent: _controller,
+        curve: const Interval(0.18, 0.7, curve: Curves.easeOut),
+      ),
+    );
+
+    _contentFade = Tween<double>(begin: 0.0, end: 1.0).animate(
+      CurvedAnimation(
+        parent: _controller,
+        curve: const Interval(0.24, 0.72, curve: Curves.easeOut),
+      ),
+    );
+
+    _contentSlide = Tween<Offset>(
+      begin: const Offset(0, 0.18),
+      end: Offset.zero,
+    ).animate(
+      CurvedAnimation(
+        parent: _controller,
+        curve: const Interval(0.24, 0.72, curve: Curves.easeOutCubic),
+      ),
     );
 
     _controller.forward();
-
-    // Navegar después de 3 segundos
-    Future.delayed(const Duration(seconds: 3), () {
+    _navigationTimer = Timer(const Duration(milliseconds: 3800), () {
       if (mounted) {
         Navigator.of(context).pushReplacementNamed('/login');
       }
@@ -43,81 +76,341 @@ class _SplashScreenState extends State<SplashScreen>
 
   @override
   void dispose() {
+    _navigationTimer?.cancel();
     _controller.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
     return Scaffold(
-      body: AnimatedBackground(
-        child: Center(
-          child: ScaleTransition(
-            scale: _scaleAnimation,
-            child: FadeTransition(
-              opacity: _fadeAnimation,
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  // Logo
-                  Container(
-                    width: 100,
-                    height: 100,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: Colors.white.withOpacity(0.95),
-                      boxShadow: [
-                        BoxShadow(
-                          color: AppColors.primaryBlue.withOpacity(0.4),
-                          blurRadius: 30,
-                          offset: const Offset(0, 15),
-                        ),
-                      ],
-                    ),
-                    child: const Icon(
-                      Icons.inventory_2,
-                      size: 60,
-                      color: AppColors.primaryBlue,
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                  // App Name
-                  Text(
-                    'INVENTORY',
-                    style: Theme.of(context).textTheme.displayMedium?.copyWith(
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 2,
-                        ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Management System',
-                    style: TextStyle(
-                      color: Colors.white.withOpacity(0.8),
-                      fontSize: 16,
-                      fontWeight: FontWeight.w300,
-                      letterSpacing: 1,
-                    ),
-                  ),
-                  const SizedBox(height: 40),
-                  // Loading indicator
-                  SizedBox(
-                    width: 60,
-                    height: 60,
-                    child: CircularProgressIndicator(
-                      valueColor: AlwaysStoppedAnimation<Color>(
-                        Colors.white.withOpacity(0.8),
-                      ),
-                      strokeWidth: 2,
-                    ),
-                  ),
+      body: AnimatedBuilder(
+        animation: _controller,
+        builder: (context, child) {
+          return Container(
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  Color(0xFF071A2F),
+                  Color(0xFF0E3F76),
+                  Color(0xFF1398C8),
                 ],
               ),
             ),
-          ),
-        ),
+            child: Stack(
+              children: [
+                Positioned(
+                  top: -90 + (_backgroundShift.value * 24),
+                  left: -40,
+                  child: _GlowOrb(
+                    size: 240,
+                    colors: [
+                      Colors.white.withOpacity(0.16),
+                      AppColors.secondaryBlue.withOpacity(0.05),
+                    ],
+                  ),
+                ),
+                Positioned(
+                  right: -70,
+                  bottom: -110 + (_backgroundShift.value * 36),
+                  child: _GlowOrb(
+                    size: 290,
+                    colors: [
+                      AppColors.accentOrange.withOpacity(0.18),
+                      Colors.transparent,
+                    ],
+                  ),
+                ),
+                Positioned.fill(
+                  child: CustomPaint(
+                    painter: _WavePainter(progress: _backgroundShift.value),
+                  ),
+                ),
+                SafeArea(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 28,
+                      vertical: 24,
+                    ),
+                    child: Column(
+                      children: [
+                        const Spacer(),
+                        ScaleTransition(
+                          scale: _logoScale,
+                          child: Container(
+                            width: 132,
+                            height: 132,
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(36),
+                              gradient: LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: [
+                                  Colors.white.withOpacity(0.94),
+                                  Colors.white.withOpacity(0.74),
+                                ],
+                              ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.white
+                                      .withOpacity(0.16 * _logoGlow.value),
+                                  blurRadius: 34,
+                                  spreadRadius: 6,
+                                ),
+                                BoxShadow(
+                                  color: AppColors.secondaryBlue
+                                      .withOpacity(0.44 * _logoGlow.value),
+                                  blurRadius: 48,
+                                  offset: const Offset(0, 18),
+                                ),
+                              ],
+                              border: Border.all(
+                                color: Colors.white.withOpacity(0.24),
+                              ),
+                            ),
+                            child: Stack(
+                              alignment: Alignment.center,
+                              children: [
+                                Container(
+                                  width: 88,
+                                  height: 88,
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(24),
+                                    color: AppColors.primaryBlue.withOpacity(
+                                      0.08,
+                                    ),
+                                  ),
+                                ),
+                                const Icon(
+                                  Icons.inventory_2_rounded,
+                                  size: 62,
+                                  color: AppColors.primaryBlue,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 30),
+                        FadeTransition(
+                          opacity: _contentFade,
+                          child: SlideTransition(
+                            position: _contentSlide,
+                            child: Column(
+                              children: [
+                                Text(
+                                  'INVENTORY FLOW',
+                                  textAlign: TextAlign.center,
+                                  style: theme.textTheme.displaySmall?.copyWith(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: 1.6,
+                                  ),
+                                ),
+                                const SizedBox(height: 12),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                    vertical: 8,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(999),
+                                    color: Colors.white.withOpacity(0.12),
+                                    border: Border.all(
+                                      color: Colors.white.withOpacity(0.16),
+                                    ),
+                                  ),
+                                  child: Text(
+                                    'Resguardos, usuarios e inventario en un solo lugar',
+                                    textAlign: TextAlign.center,
+                                    style: theme.textTheme.bodyMedium?.copyWith(
+                                      color: Colors.white.withOpacity(0.86),
+                                      height: 1.4,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 36),
+                        FadeTransition(
+                          opacity: _contentFade,
+                          child: SlideTransition(
+                            position: _contentSlide,
+                            child: Container(
+                              padding: const EdgeInsets.all(18),
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(22),
+                                color: Colors.white.withOpacity(0.1),
+                                border: Border.all(
+                                  color: Colors.white.withOpacity(0.12),
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  _MiniStat(
+                                    icon: Icons.group_outlined,
+                                    label: 'Usuarios',
+                                  ),
+                                  _DividerLine(),
+                                  _MiniStat(
+                                    icon: Icons.assignment_outlined,
+                                    label: 'Resguardos',
+                                  ),
+                                  _DividerLine(),
+                                  _MiniStat(
+                                    icon: Icons.inventory_outlined,
+                                    label: 'Activos',
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                        const Spacer(),
+                        FadeTransition(
+                          opacity: _contentFade,
+                          child: Column(
+                            children: [
+                              SizedBox(
+                                width: 170,
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(999),
+                                  child: LinearProgressIndicator(
+                                    minHeight: 6,
+                                    backgroundColor:
+                                        Colors.white.withOpacity(0.16),
+                                    valueColor: const AlwaysStoppedAnimation(
+                                      AppColors.accentOrange,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 14),
+                              Text(
+                                'Preparando entorno...',
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  color: Colors.white.withOpacity(0.78),
+                                  letterSpacing: 0.4,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 18),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
       ),
     );
+  }
+}
+
+class _MiniStat extends StatelessWidget {
+  final IconData icon;
+  final String label;
+
+  const _MiniStat({
+    required this.icon,
+    required this.label,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, color: Colors.white, size: 24),
+          const SizedBox(height: 8),
+          Text(
+            label,
+            style: TextStyle(
+              color: Colors.white.withOpacity(0.86),
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DividerLine extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 1,
+      height: 40,
+      color: Colors.white.withOpacity(0.14),
+      margin: const EdgeInsets.symmetric(horizontal: 6),
+    );
+  }
+}
+
+class _GlowOrb extends StatelessWidget {
+  final double size;
+  final List<Color> colors;
+
+  const _GlowOrb({
+    required this.size,
+    required this.colors,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: RadialGradient(colors: colors),
+      ),
+    );
+  }
+}
+
+class _WavePainter extends CustomPainter {
+  final double progress;
+
+  const _WavePainter({required this.progress});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2
+      ..color = Colors.white.withOpacity(0.08);
+
+    for (int i = 0; i < 4; i++) {
+      final path = Path();
+      final baseY = size.height * (0.22 + (i * 0.18));
+      final amplitude = 16.0 + (i * 4);
+      for (double x = 0; x <= size.width; x += 8) {
+        final wave = math.sin((x / size.width * math.pi * 2) + progress * 8);
+        final y = baseY + (wave * amplitude);
+        if (x == 0) {
+          path.moveTo(x, y);
+        } else {
+          path.lineTo(x, y);
+        }
+      }
+      canvas.drawPath(path, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _WavePainter oldDelegate) {
+    return oldDelegate.progress != progress;
   }
 }
