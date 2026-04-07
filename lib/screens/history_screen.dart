@@ -114,7 +114,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
           TextButton(
             onPressed: () {
               Navigator.pop(context);
-              Navigator.pushReplacementNamed(context, '/login');
+              Navigator.pushReplacementNamed(this.context, '/login');
             },
             child: const Text(
               'Cerrar Sesion',

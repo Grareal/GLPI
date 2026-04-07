@@ -89,11 +89,274 @@ class _NewReceiptScreenState extends State<NewReceiptScreen> {
     });
   }
 
-  void _showArticleSearchModal() {
+  Future<void> _scanArticleQr(TextEditingController controller) async {
+    final scannedValue = await showQrScannerDialog(
+      context,
+      title: 'Escanear articulo',
+      subtitle: 'Escanea el QR del equipo para capturar su numero de serie.',
+    );
+
+    if (!mounted || scannedValue == null || scannedValue.isEmpty) return;
+
+    controller.text = scannedValue;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('QR capturado: $scannedValue'),
+        backgroundColor: AppColors.success,
+      ),
+    );
+  }
+
+  void _addArticleFromSearch({
+    required String descripcion,
+    required String noSerie,
+    required String noInterno,
+  }) {
+    setState(() {
+      _detailRows.insert(0, {
+        'cantidad': '1',
+        'descripcion': descripcion,
+        'serie': noSerie,
+        'interno': noInterno,
+        'estatus': 'Activo',
+        'ubicacion': _location,
+        'devolucion': _returnDateController.text.isEmpty
+            ? 'Pendiente'
+            : _returnDateController.text,
+        'observaciones': _observationsController.text.isEmpty
+            ? 'Articulo agregado desde la busqueda.'
+            : _observationsController.text,
+      });
+    });
+  }
+
+  Future<void> _showEditArticleModal(int index) async {
+    final item = _detailRows[index];
+    final cantidadController = TextEditingController(
+      text: item['cantidad'] ?? '',
+    );
+    final descripcionController = TextEditingController(
+      text: item['descripcion'] ?? '',
+    );
+    final serieController = TextEditingController(text: item['serie'] ?? '');
+    final internoController = TextEditingController(text: item['interno'] ?? '');
+    final ubicacionController = TextEditingController(
+      text: item['ubicacion'] ?? '',
+    );
+    final devolucionController = TextEditingController(
+      text: item['devolucion'] ?? '',
+    );
+    final observacionesController = TextEditingController(
+      text: item['observaciones'] ?? '',
+    );
+
+    final updatedItem = await showDialog<Map<String, String>>(
+      context: context,
+      builder: (dialogContext) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.all(20),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 720, maxHeight: 700),
+          child: Container(
+            decoration: BoxDecoration(
+              color: Theme.of(dialogContext).dialogTheme.backgroundColor ??
+                  Theme.of(dialogContext).cardColor,
+              borderRadius: BorderRadius.circular(24),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withOpacity(0.18),
+                  blurRadius: 28,
+                  offset: const Offset(0, 18),
+                ),
+              ],
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  padding: const EdgeInsets.fromLTRB(20, 20, 12, 20),
+                  decoration: BoxDecoration(
+                    borderRadius: const BorderRadius.vertical(
+                      top: Radius.circular(24),
+                    ),
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        AppColors.primaryBlue,
+                        AppColors.secondaryBlue.withOpacity(0.92),
+                      ],
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 46,
+                        height: 46,
+                        decoration: BoxDecoration(
+                          color: Colors.white.withOpacity(0.16),
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: const Icon(
+                          Icons.edit_note_rounded,
+                          color: Colors.white,
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Editar articulo resguardado',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 20,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              'Ajusta la informacion del articulo agregado al resguardo.',
+                              style: TextStyle(
+                                color: Colors.white.withOpacity(0.88),
+                                fontSize: 12,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () => Navigator.pop(dialogContext),
+                        icon: const Icon(Icons.close, color: Colors.white),
+                      ),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      children: [
+                        CustomTextField(
+                          label: 'Cantidad',
+                          hint: 'Cantidad',
+                          controller: cantidadController,
+                          prefixIcon: Icons.format_list_numbered,
+                          keyboardType: TextInputType.number,
+                        ),
+                        const SizedBox(height: 16),
+                        CustomTextField(
+                          label: 'Descripcion',
+                          hint: 'Descripcion',
+                          controller: descripcionController,
+                          prefixIcon: Icons.inventory_2_outlined,
+                        ),
+                        const SizedBox(height: 16),
+                        CustomTextField(
+                          label: 'No. Serie',
+                          hint: 'No. Serie',
+                          controller: serieController,
+                          prefixIcon: Icons.qr_code_2_outlined,
+                          suffixIcon: Icons.camera_alt_outlined,
+                          onSuffixIconPressed: () {
+                            _scanArticleQr(serieController);
+                          },
+                        ),
+                        const SizedBox(height: 16),
+                        CustomTextField(
+                          label: 'No. Interno',
+                          hint: 'No. Interno',
+                          controller: internoController,
+                          prefixIcon: Icons.badge_outlined,
+                        ),
+                        const SizedBox(height: 16),
+                        CustomTextField(
+                          label: 'Ubicacion',
+                          hint: 'Ubicacion',
+                          controller: ubicacionController,
+                          prefixIcon: Icons.place_outlined,
+                        ),
+                        const SizedBox(height: 16),
+                        CustomTextField(
+                          label: 'Fecha Devolucion',
+                          hint: 'Fecha Devolucion',
+                          controller: devolucionController,
+                          prefixIcon: Icons.event_outlined,
+                        ),
+                        const SizedBox(height: 16),
+                        CustomTextField(
+                          label: 'Observaciones',
+                          hint: 'Observaciones',
+                          controller: observacionesController,
+                          prefixIcon: Icons.sticky_note_2_outlined,
+                          lines: 3,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+                  decoration: BoxDecoration(
+                    color: Theme.of(dialogContext).brightness == Brightness.dark
+                        ? const Color(0xFF121A27)
+                        : Colors.grey[50],
+                    borderRadius: const BorderRadius.vertical(
+                      bottom: Radius.circular(24),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: () => Navigator.pop(dialogContext),
+                          child: const Text('Cancelar'),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        flex: 2,
+                        child: CustomButton(
+                          label: 'Guardar cambios',
+                          icon: Icons.save_outlined,
+                          borderRadius: 14,
+                          onPressed: () {
+                            Navigator.pop(dialogContext, {
+                              'cantidad': cantidadController.text,
+                              'descripcion': descripcionController.text,
+                              'serie': serieController.text,
+                              'interno': internoController.text,
+                              'estatus': item['estatus'] ?? 'Activo',
+                              'ubicacion': ubicacionController.text,
+                              'devolucion': devolucionController.text,
+                              'observaciones': observacionesController.text,
+                            });
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    if (!mounted || updatedItem == null) return;
+
+    setState(() {
+      _detailRows[index] = updatedItem;
+    });
+  }
+
+  Future<void> _showArticleSearchModal() async {
     final searchController = TextEditingController();
     String selectedCriteria = 'No. Serie';
 
-    showDialog(
+    final selectedItem = await showDialog<Map<String, String>>(
       context: context,
       builder: (context) {
         return StatefulBuilder(
@@ -286,16 +549,8 @@ class _NewReceiptScreenState extends State<NewReceiptScreen> {
                                           onTrailingIconPressed:
                                               selectedCriteria == 'No. Serie'
                                                   ? () {
-                                                      ScaffoldMessenger.of(context)
-                                                          .showSnackBar(
-                                                        const SnackBar(
-                                                          content: Text(
-                                                            'Escaneo QR para numero de serie disponible proximamente',
-                                                          ),
-                                                          backgroundColor:
-                                                              AppColors
-                                                                  .primaryBlue,
-                                                        ),
+                                                      _scanArticleQr(
+                                                        searchController,
                                                       );
                                                     }
                                                   : null,
@@ -343,16 +598,8 @@ class _NewReceiptScreenState extends State<NewReceiptScreen> {
                                           onTrailingIconPressed:
                                               selectedCriteria == 'No. Serie'
                                                   ? () {
-                                                      ScaffoldMessenger.of(context)
-                                                          .showSnackBar(
-                                                        const SnackBar(
-                                                          content: Text(
-                                                            'Escaneo QR para numero de serie disponible proximamente',
-                                                          ),
-                                                          backgroundColor:
-                                                              AppColors
-                                                                  .primaryBlue,
-                                                        ),
+                                                      _scanArticleQr(
+                                                        searchController,
                                                       );
                                                     }
                                                   : null,
@@ -422,7 +669,7 @@ class _NewReceiptScreenState extends State<NewReceiptScreen> {
                                       16,
                                     ),
                                     child: Column(
-                                      children: const [
+                                      children: [
                                         _ArticleSearchResultCard(
                                           descripcion: 'Laptop Dell Latitude',
                                           marca: 'Dell',
@@ -432,6 +679,14 @@ class _NewReceiptScreenState extends State<NewReceiptScreen> {
                                           razonSocial: 'Empresa A',
                                           noFactura: 'FAC-3321',
                                           ordenCompra: 'OC-1042',
+                                          onExtract: () {
+                                            Navigator.pop(context, {
+                                              'descripcion':
+                                                  'Laptop Dell Latitude',
+                                              'noSerie': 'DL5440-88921',
+                                              'noInterno': 'INT-1001',
+                                            });
+                                          },
                                         ),
                                       ],
                                     ),
@@ -468,9 +723,15 @@ class _NewReceiptScreenState extends State<NewReceiptScreen> {
           },
         );
       },
-    ).then((_) {
-      searchController.dispose();
-    });
+    );
+
+    if (!mounted || selectedItem == null) return;
+
+    _addArticleFromSearch(
+      descripcion: selectedItem['descripcion'] ?? '',
+      noSerie: selectedItem['noSerie'] ?? '',
+      noInterno: selectedItem['noInterno'] ?? '',
+    );
   }
 
   @override
@@ -774,7 +1035,12 @@ class _NewReceiptScreenState extends State<NewReceiptScreen> {
                   },
                 ),
                 const SizedBox(height: 16),
-                ..._detailRows.map((row) => _ReceiptDetailCard(item: row)),
+                ..._detailRows.asMap().entries.map(
+                      (entry) => _ReceiptDetailCard(
+                        item: entry.value,
+                        onEdit: () => _showEditArticleModal(entry.key),
+                      ),
+                    ),
                 const SizedBox(height: 24),
                 _ActionField(
                   label: 'Archivo Resguardo',
@@ -1146,8 +1412,12 @@ class _SelectField extends StatelessWidget {
 
 class _ReceiptDetailCard extends StatelessWidget {
   final Map<String, String> item;
+  final VoidCallback onEdit;
 
-  const _ReceiptDetailCard({required this.item});
+  const _ReceiptDetailCard({
+    required this.item,
+    required this.onEdit,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -1235,7 +1505,7 @@ class _ReceiptDetailCard extends StatelessWidget {
           Align(
             alignment: Alignment.centerRight,
             child: OutlinedButton.icon(
-              onPressed: () {},
+              onPressed: onEdit,
               icon: const Icon(Icons.edit_outlined),
               label: const Text('Editar articulo'),
             ),
@@ -1255,6 +1525,7 @@ class _ArticleSearchResultCard extends StatelessWidget {
   final String razonSocial;
   final String noFactura;
   final String ordenCompra;
+  final VoidCallback onExtract;
 
   const _ArticleSearchResultCard({
     required this.descripcion,
@@ -1265,6 +1536,7 @@ class _ArticleSearchResultCard extends StatelessWidget {
     required this.razonSocial,
     required this.noFactura,
     required this.ordenCompra,
+    required this.onExtract,
   });
 
   @override
@@ -1312,7 +1584,7 @@ class _ArticleSearchResultCard extends StatelessWidget {
                 ),
               ),
               OutlinedButton.icon(
-                onPressed: () {},
+                onPressed: onExtract,
                 icon: const Icon(Icons.download_done_outlined),
                 label: const Text('Extraer datos'),
               ),

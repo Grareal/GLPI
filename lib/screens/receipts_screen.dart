@@ -129,7 +129,7 @@ class _ReceiptsScreenState extends State<ReceiptsScreen> {
           TextButton(
             onPressed: () {
               Navigator.pop(context);
-              Navigator.pushReplacementNamed(context, '/login');
+              Navigator.pushReplacementNamed(this.context, '/login');
             },
             child: const Text(
               'Cerrar Sesion',
@@ -238,6 +238,7 @@ class _ReceiptsScreenState extends State<ReceiptsScreen> {
         ),
       ),
       floatingActionButton: FloatingActionButton(
+        heroTag: 'receiptsFab',
         onPressed: () => Navigator.pushNamed(context, '/new_receipt'),
         backgroundColor: AppColors.primaryBlue,
         child: const Icon(Icons.add),
@@ -267,10 +268,249 @@ class _ReceiptCard extends StatefulWidget {
 class _ReceiptCardState extends State<_ReceiptCard> {
   bool _isExpanded = false;
 
+  Future<void> _showEditReceiptModal() async {
+    final userController = TextEditingController(
+      text: widget.receipt['user']?.toString() ?? '',
+    );
+    final userIdController = TextEditingController(
+      text: widget.receipt['userID']?.toString() ?? '',
+    );
+    final companyController = TextEditingController(
+      text: widget.receipt['company']?.toString() ?? '',
+    );
+    final departmentController = TextEditingController(
+      text: widget.receipt['department']?.toString() ?? '',
+    );
+    final positionController = TextEditingController(
+      text: widget.receipt['position']?.toString() ?? '',
+    );
+    final locationController = TextEditingController(
+      text: widget.receipt['location']?.toString() ?? '',
+    );
+    final fileController = TextEditingController(
+      text: widget.receipt['file']?.toString() ?? '',
+    );
+    final approvedByController = TextEditingController(
+      text: widget.receipt['approvedBy']?.toString() ?? '',
+    );
+    final notesController = TextEditingController(
+      text: widget.receipt['notes']?.toString() ?? '',
+    );
+
+    final updatedReceipt = await showDialog<Map<String, String>>(
+      context: context,
+      builder: (dialogContext) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.all(20),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 760, maxHeight: 720),
+          child: Container(
+            decoration: BoxDecoration(
+              color: Theme.of(dialogContext).dialogTheme.backgroundColor ??
+                  Theme.of(dialogContext).cardColor,
+              borderRadius: BorderRadius.circular(24),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withOpacity(0.18),
+                  blurRadius: 28,
+                  offset: const Offset(0, 18),
+                ),
+              ],
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  padding: const EdgeInsets.fromLTRB(20, 20, 12, 20),
+                  decoration: BoxDecoration(
+                    borderRadius: const BorderRadius.vertical(
+                      top: Radius.circular(24),
+                    ),
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        AppColors.primaryBlue,
+                        AppColors.secondaryBlue.withOpacity(0.92),
+                      ],
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 46,
+                        height: 46,
+                        decoration: BoxDecoration(
+                          color: Colors.white.withOpacity(0.16),
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: const Icon(Icons.edit_note_rounded, color: Colors.white),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Editar resguardo',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 20,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              'Actualiza la informacion administrativa y general del resguardo.',
+                              style: TextStyle(
+                                color: Colors.white.withOpacity(0.88),
+                                fontSize: 12,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () => Navigator.pop(dialogContext),
+                        icon: const Icon(Icons.close, color: Colors.white),
+                      ),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        CustomTextField(
+                          label: 'Usuario',
+                          hint: 'Nombre del usuario',
+                          controller: userController,
+                          prefixIcon: Icons.person_outline,
+                        ),
+                        const SizedBox(height: 16),
+                        CustomTextField(
+                          label: 'No. Empleado',
+                          hint: 'EQ-0001',
+                          controller: userIdController,
+                          prefixIcon: Icons.badge_outlined,
+                        ),
+                        const SizedBox(height: 16),
+                        CustomTextField(
+                          label: 'Empresa',
+                          hint: 'Empresa',
+                          controller: companyController,
+                          prefixIcon: Icons.domain_outlined,
+                        ),
+                        const SizedBox(height: 16),
+                        CustomTextField(
+                          label: 'Departamento',
+                          hint: 'Departamento',
+                          controller: departmentController,
+                          prefixIcon: Icons.apartment_outlined,
+                        ),
+                        const SizedBox(height: 16),
+                        CustomTextField(
+                          label: 'Puesto',
+                          hint: 'Puesto',
+                          controller: positionController,
+                          prefixIcon: Icons.work_outline,
+                        ),
+                        const SizedBox(height: 16),
+                        CustomTextField(
+                          label: 'Ubicacion',
+                          hint: 'Ubicacion',
+                          controller: locationController,
+                          prefixIcon: Icons.place_outlined,
+                        ),
+                        const SizedBox(height: 16),
+                        CustomTextField(
+                          label: 'Archivo',
+                          hint: 'Archivo',
+                          controller: fileController,
+                          prefixIcon: Icons.attach_file_outlined,
+                        ),
+                        const SizedBox(height: 16),
+                        CustomTextField(
+                          label: 'Vo.Bo',
+                          hint: 'Responsable',
+                          controller: approvedByController,
+                          prefixIcon: Icons.verified_user_outlined,
+                        ),
+                        const SizedBox(height: 16),
+                        CustomTextField(
+                          label: 'Notas',
+                          hint: 'Observaciones',
+                          controller: notesController,
+                          prefixIcon: Icons.sticky_note_2_outlined,
+                          lines: 3,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+                  decoration: BoxDecoration(
+                    color: Theme.of(dialogContext).brightness == Brightness.dark
+                        ? const Color(0xFF121A27)
+                        : Colors.grey[50],
+                    borderRadius: const BorderRadius.vertical(
+                      bottom: Radius.circular(24),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: () => Navigator.pop(dialogContext),
+                          child: const Text('Cancelar'),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        flex: 2,
+                        child: CustomButton(
+                          label: 'Guardar cambios',
+                          icon: Icons.save_outlined,
+                          borderRadius: 14,
+                          onPressed: () {
+                            Navigator.pop(dialogContext, {
+                              'user': userController.text,
+                              'userID': userIdController.text,
+                              'company': companyController.text,
+                              'department': departmentController.text,
+                              'position': positionController.text,
+                              'location': locationController.text,
+                              'file': fileController.text,
+                              'approvedBy': approvedByController.text,
+                              'notes': notesController.text,
+                            });
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    if (!mounted || updatedReceipt == null) return;
+
+    setState(() {
+      widget.receipt.addAll(updatedReceipt);
+    });
+  }
+
   void _showReceiptDetails() {
     showDialog(
       context: context,
-      builder: (context) => Dialog(
+      builder: (dialogContext) => Dialog(
         backgroundColor: Colors.transparent,
         insetPadding: const EdgeInsets.all(20),
         child: ConstrainedBox(
@@ -278,8 +518,8 @@ class _ReceiptCardState extends State<_ReceiptCard> {
           child: Container(
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(24),
-              color: Theme.of(context).dialogTheme.backgroundColor ??
-                  Theme.of(context).cardColor,
+              color: Theme.of(dialogContext).dialogTheme.backgroundColor ??
+                  Theme.of(dialogContext).cardColor,
               boxShadow: [
                 BoxShadow(
                   color: Colors.black.withOpacity(0.18),
@@ -351,7 +591,7 @@ class _ReceiptCardState extends State<_ReceiptCard> {
                         ),
                       ),
                       IconButton(
-                        onPressed: () => Navigator.pop(context),
+                        onPressed: () => Navigator.pop(dialogContext),
                         icon: const Icon(Icons.close, color: Colors.white),
                       ),
                     ],
@@ -430,7 +670,13 @@ class _ReceiptCardState extends State<_ReceiptCard> {
                       const SizedBox(width: 12),
                       Expanded(
                         child: ElevatedButton.icon(
-                          onPressed: () {},
+                          onPressed: () {
+                            Navigator.pop(dialogContext);
+                            WidgetsBinding.instance.addPostFrameCallback((_) {
+                              if (!mounted) return;
+                              _showEditReceiptModal();
+                            });
+                          },
                           style: ElevatedButton.styleFrom(
                             backgroundColor: AppColors.primaryBlue,
                             foregroundColor: Colors.white,

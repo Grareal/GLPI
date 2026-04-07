@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
+
 import '../themes/app_colors.dart';
 
-class CustomTextField extends StatefulWidget {
+class CustomTextField extends StatelessWidget {
   final String label;
   final String hint;
   final TextEditingController? controller;
@@ -30,27 +31,6 @@ class CustomTextField extends StatefulWidget {
   });
 
   @override
-  State<CustomTextField> createState() => _CustomTextFieldState();
-}
-
-class _CustomTextFieldState extends State<CustomTextField> {
-  late FocusNode _focusNode;
-  late bool _isObscure;
-
-  @override
-  void initState() {
-    super.initState();
-    _focusNode = FocusNode();
-    _isObscure = widget.obscureText;
-  }
-
-  @override
-  void dispose() {
-    _focusNode.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final labelColor = Theme.of(context).textTheme.bodyMedium?.color ??
@@ -63,7 +43,7 @@ class _CustomTextFieldState extends State<CustomTextField> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          widget.label,
+          label,
           style: TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.w600,
@@ -71,27 +51,23 @@ class _CustomTextFieldState extends State<CustomTextField> {
           ),
         ),
         const SizedBox(height: 8),
-        TextFormField(
-          controller: widget.controller,
-          keyboardType: widget.keyboardType,
-          obscureText: _isObscure,
-          focusNode: _focusNode,
-          onChanged: widget.onChanged,
-          validator: widget.validator,
-          maxLines: widget.obscureText ? 1 : widget.lines,
-          minLines: widget.lines,
+        TextField(
+          controller: controller,
+          keyboardType: keyboardType,
+          obscureText: obscureText,
+          onChanged: onChanged,
+          maxLines: obscureText ? 1 : lines,
+          minLines: obscureText ? 1 : lines,
           decoration: InputDecoration(
-            hintText: widget.hint,
-            prefixIcon: widget.prefixIcon != null
-                ? Icon(widget.prefixIcon!, color: iconColor)
+            hintText: hint,
+            prefixIcon: prefixIcon != null
+                ? Icon(prefixIcon!, color: iconColor)
                 : null,
-            suffixIcon: widget.suffixIcon != null
-                ? GestureDetector(
-                    onTap: widget.onSuffixIconPressed ?? () {
-                      setState(() => _isObscure = !_isObscure);
-                    },
-                    child: Icon(
-                      widget.suffixIcon,
+            suffixIcon: suffixIcon != null
+                ? IconButton(
+                    onPressed: onSuffixIconPressed,
+                    icon: Icon(
+                      suffixIcon,
                       color: iconColor,
                     ),
                   )

@@ -39,7 +39,7 @@ class _HomeScreenState extends State<HomeScreen> {
           TextButton(
             onPressed: () {
               Navigator.pop(context);
-              Navigator.pushReplacementNamed(context, '/login');
+              Navigator.pushReplacementNamed(this.context, '/login');
             },
             child: const Text(
               'Cerrar Sesión',

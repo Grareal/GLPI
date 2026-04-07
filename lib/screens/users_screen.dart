@@ -163,7 +163,7 @@ class _UsersScreenState extends State<UsersScreen> {
           TextButton(
             onPressed: () {
               Navigator.pop(context);
-              Navigator.pushReplacementNamed(context, '/login');
+              Navigator.pushReplacementNamed(this.context, '/login');
             },
             child: const Text(
               'Cerrar Sesion',
@@ -233,6 +233,7 @@ class _UsersScreenState extends State<UsersScreen> {
         ),
       ),
       floatingActionButton: FloatingActionButton(
+        heroTag: 'usersFab',
         onPressed: () => Navigator.pushNamed(context, '/new_user'),
         backgroundColor: AppColors.primaryBlue,
         child: const Icon(Icons.add),
@@ -264,17 +265,16 @@ class _UserCardState extends State<_UserCard> {
   void _showReceiptDetails(Map<String, dynamic> receipt) {
     showDialog(
       context: context,
-      builder: (context) => Dialog(
+      builder: (dialogContext) => Dialog(
         backgroundColor: Colors.transparent,
         insetPadding: const EdgeInsets.all(20),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 560, maxHeight: 640),
           child: Container(
-            color: Colors.transparent,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(24),
-              color: Theme.of(context).dialogTheme.backgroundColor ??
-                  Theme.of(context).cardColor,
+              color: Theme.of(dialogContext).dialogTheme.backgroundColor ??
+                  Theme.of(dialogContext).cardColor,
               boxShadow: [
                 BoxShadow(
                   color: Colors.black.withOpacity(0.18),
@@ -347,7 +347,7 @@ class _UserCardState extends State<_UserCard> {
                         ),
                       ),
                       IconButton(
-                        onPressed: () => Navigator.pop(context),
+                        onPressed: () => Navigator.pop(dialogContext),
                         icon: const Icon(Icons.close, color: Colors.white),
                       ),
                     ],
@@ -437,7 +437,7 @@ class _UserCardState extends State<_UserCard> {
                 Container(
                   padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
                   decoration: BoxDecoration(
-                    color: Theme.of(context).brightness == Brightness.dark
+                    color: Theme.of(dialogContext).brightness == Brightness.dark
                         ? const Color(0xFF121A27)
                         : Colors.grey[50],
                     borderRadius: const BorderRadius.vertical(
@@ -465,7 +465,13 @@ class _UserCardState extends State<_UserCard> {
                       const SizedBox(width: 12),
                       Expanded(
                         child: ElevatedButton.icon(
-                          onPressed: () {},
+                          onPressed: () {
+                            Navigator.pop(dialogContext);
+                            WidgetsBinding.instance.addPostFrameCallback((_) {
+                              if (!mounted) return;
+                              _showEditReceiptModal(receipt);
+                            });
+                          },
                           style: ElevatedButton.styleFrom(
                             backgroundColor: AppColors.primaryBlue,
                             foregroundColor: Colors.white,
@@ -488,6 +494,209 @@ class _UserCardState extends State<_UserCard> {
         ),
       ),
     );
+  }
+
+  Future<void> _showEditReceiptModal(Map<String, dynamic> receipt) async {
+    final descripcionController = TextEditingController(
+      text: receipt['descripcion']?.toString() ?? '',
+    );
+    final archivoController = TextEditingController(
+      text: receipt['archivo']?.toString() ?? '',
+    );
+    final serieController = TextEditingController(
+      text: receipt['noSerie']?.toString() ?? '',
+    );
+    final internoController = TextEditingController(
+      text: receipt['noInterno']?.toString() ?? '',
+    );
+    final empresaController = TextEditingController(
+      text: receipt['empresaTitular']?.toString() ?? '',
+    );
+    final observacionesController = TextEditingController(
+      text: receipt['observaciones']?.toString() ?? '',
+    );
+
+    final updatedReceipt = await showDialog<Map<String, String>>(
+      context: context,
+      builder: (dialogContext) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.all(20),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 720, maxHeight: 680),
+          child: Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(24),
+              color: Theme.of(dialogContext).dialogTheme.backgroundColor ??
+                  Theme.of(dialogContext).cardColor,
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withOpacity(0.18),
+                  blurRadius: 28,
+                  offset: const Offset(0, 18),
+                ),
+              ],
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  padding: const EdgeInsets.fromLTRB(20, 20, 12, 20),
+                  decoration: BoxDecoration(
+                    borderRadius: const BorderRadius.vertical(
+                      top: Radius.circular(24),
+                    ),
+                    gradient: LinearGradient(
+                      colors: [
+                        AppColors.primaryBlue,
+                        AppColors.secondaryBlue.withOpacity(0.92),
+                      ],
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 46,
+                        height: 46,
+                        decoration: BoxDecoration(
+                          color: Colors.white.withOpacity(0.16),
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: const Icon(Icons.edit_note_rounded, color: Colors.white),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Editar resguardo del usuario',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 20,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              'Actualiza la informacion del articulo y del resguardo asignado.',
+                              style: TextStyle(
+                                color: Colors.white.withOpacity(0.88),
+                                fontSize: 12,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () => Navigator.pop(dialogContext),
+                        icon: const Icon(Icons.close, color: Colors.white),
+                      ),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      children: [
+                        CustomTextField(
+                          label: 'Descripcion del articulo',
+                          hint: 'Descripcion',
+                          controller: descripcionController,
+                          prefixIcon: Icons.inventory_2_outlined,
+                        ),
+                        const SizedBox(height: 16),
+                        CustomTextField(
+                          label: 'Archivo',
+                          hint: 'Archivo',
+                          controller: archivoController,
+                          prefixIcon: Icons.attach_file_outlined,
+                        ),
+                        const SizedBox(height: 16),
+                        CustomTextField(
+                          label: 'No. Serie',
+                          hint: 'No. Serie',
+                          controller: serieController,
+                          prefixIcon: Icons.qr_code_2_outlined,
+                        ),
+                        const SizedBox(height: 16),
+                        CustomTextField(
+                          label: 'No. Interno',
+                          hint: 'No. Interno',
+                          controller: internoController,
+                          prefixIcon: Icons.badge_outlined,
+                        ),
+                        const SizedBox(height: 16),
+                        CustomTextField(
+                          label: 'Empresa titular',
+                          hint: 'Empresa titular',
+                          controller: empresaController,
+                          prefixIcon: Icons.domain_outlined,
+                        ),
+                        const SizedBox(height: 16),
+                        CustomTextField(
+                          label: 'Observaciones',
+                          hint: 'Observaciones',
+                          controller: observacionesController,
+                          prefixIcon: Icons.sticky_note_2_outlined,
+                          lines: 3,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+                  decoration: BoxDecoration(
+                    color: Theme.of(dialogContext).brightness == Brightness.dark
+                        ? const Color(0xFF121A27)
+                        : Colors.grey[50],
+                    borderRadius: const BorderRadius.vertical(
+                      bottom: Radius.circular(24),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: () => Navigator.pop(dialogContext),
+                          child: const Text('Cancelar'),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        flex: 2,
+                        child: CustomButton(
+                          label: 'Guardar cambios',
+                          icon: Icons.save_outlined,
+                          borderRadius: 14,
+                          onPressed: () {
+                            Navigator.pop(dialogContext, {
+                              'descripcion': descripcionController.text,
+                              'archivo': archivoController.text,
+                              'noSerie': serieController.text,
+                              'noInterno': internoController.text,
+                              'empresaTitular': empresaController.text,
+                              'observaciones': observacionesController.text,
+                            });
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    if (!mounted || updatedReceipt == null) return;
+
+    setState(() {
+      receipt.addAll(updatedReceipt);
+    });
   }
 
   Widget _buildStatusChip(String status, {bool isLight = false}) {
