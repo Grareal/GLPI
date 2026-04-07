@@ -8,3 +8,4 @@ export 'new_receipt_screen.dart';
 export 'new_user_screen.dart';
 export 'history_screen.dart';
 export 'settings_screen.dart';
+export 'secret_game_screen.dart';

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../services/index.dart';
 import '../themes/app_colors.dart';
 import '../widgets/index.dart';
 
@@ -63,14 +64,37 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
   }
 
   void _handleLogin() {
+    if (_usernameController.text.trim().isEmpty ||
+        _passwordController.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Ingresa usuario y contrasena para continuar'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+      return;
+    }
+
     setState(() => _isLoading = true);
 
-    // Simular login
-    Future.delayed(const Duration(seconds: 2), () {
-      if (mounted) {
-        setState(() => _isLoading = false);
-        Navigator.of(context).pushReplacementNamed('/home');
+    AuthService.instance
+        .login(_usernameController.text, _passwordController.text)
+        .then((isValid) {
+      if (!mounted) return;
+
+      setState(() => _isLoading = false);
+
+      if (!isValid) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('No fue posible iniciar sesion'),
+            backgroundColor: AppColors.error,
+          ),
+        );
+        return;
       }
+
+      Navigator.of(context).pushReplacementNamed('/home');
     });
   }
 

@@ -1,30 +1,53 @@
-// Servicio de autenticación (mock sin base de datos)
+import 'package:flutter/foundation.dart';
+
 class AuthService {
-  // Simular login
+  AuthService._();
+
+  static final AuthService instance = AuthService._();
+
+  static const String easterEggUsername = 'PENEDEBURROPELUDO';
+  static const String easterEggPassword = 'MOTOTO123';
+  static const String easterEggUsernameAlt = 'PARRA';
+  static const String easterEggPasswordAlt = '123';
+
+  final ValueNotifier<String?> currentUser = ValueNotifier<String?>(null);
+  bool _easterEggUnlocked = false;
+
+  bool get isEasterEggUser =>
+      _easterEggUnlocked &&
+      (currentUser.value == easterEggUsername ||
+          currentUser.value == easterEggUsernameAlt);
+
   Future<bool> login(String username, String password) async {
     await Future.delayed(const Duration(seconds: 1));
-    
-    // Validación simple para demostración
-    if (username.isNotEmpty && password.isNotEmpty) {
-      return true;
+
+    final trimmedUsername = username.trim();
+    final trimmedPassword = password.trim();
+
+    if (trimmedUsername.isEmpty || trimmedPassword.isEmpty) {
+      return false;
     }
-    return false;
+
+    _easterEggUnlocked =
+        (trimmedUsername == easterEggUsername &&
+                trimmedPassword == easterEggPassword) ||
+            (trimmedUsername == easterEggUsernameAlt &&
+                trimmedPassword == easterEggPasswordAlt);
+    currentUser.value = trimmedUsername;
+    return true;
   }
 
-  // Simular logout
   Future<void> logout() async {
-    await Future.delayed(const Duration(milliseconds: 500));
+    await Future.delayed(const Duration(milliseconds: 250));
+    _easterEggUnlocked = false;
+    currentUser.value = null;
   }
 
-  // Verificar si el usuario está autenticado
   bool isAuthenticated() {
-    // En una app real, verificarías el token en SharedPreferences o similar
-    return false;
+    return currentUser.value != null;
   }
 
-  // Obtener el usuario actual
   String? getCurrentUser() {
-    // Mock data
-    return null;
+    return currentUser.value;
   }
 }

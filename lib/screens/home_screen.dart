@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../services/index.dart';
 import '../themes/app_colors.dart';
 import '../widgets/index.dart';
 
@@ -10,16 +12,6 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  @override
-  void initState() {
-    super.initState();
-  }
-
-  @override
-  void dispose() {
-    super.dispose();
-  }
-
   void _navigateTo(String route) {
     Navigator.of(context).pushNamed(route);
   }
@@ -28,9 +20,8 @@ class _HomeScreenState extends State<HomeScreen> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: Colors.white,
-        title: const Text('Cerrar Sesión'),
-        content: const Text('¿Estás seguro de que deseas cerrar sesión?'),
+        title: const Text('Cerrar sesion'),
+        content: const Text('Estas seguro de que deseas cerrar sesion?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
@@ -39,10 +30,13 @@ class _HomeScreenState extends State<HomeScreen> {
           TextButton(
             onPressed: () {
               Navigator.pop(context);
-              Navigator.pushReplacementNamed(this.context, '/login');
+              AuthService.instance.logout().then((_) {
+                if (!mounted) return;
+                Navigator.pushReplacementNamed(this.context, '/login');
+              });
             },
             child: const Text(
-              'Cerrar Sesión',
+              'Cerrar sesion',
               style: TextStyle(color: AppColors.error),
             ),
           ),
@@ -53,10 +47,11 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final DateTime now = DateTime.now();
-    final String dayOfWeek = _getDayOfWeek(now.weekday);
-    final String monthName = _getMonthName(now.month);
-    final String userName = 'Jose Diaz';
+    final now = DateTime.now();
+    final dayOfWeek = _getDayOfWeek(now.weekday);
+    final monthName = _getMonthName(now.month);
+    final userName = AuthService.instance.getCurrentUser() ?? 'Jose Diaz';
+    final showGame = AuthService.instance.isEasterEggUser;
 
     return Scaffold(
       appBar: AppBar(
@@ -66,7 +61,7 @@ class _HomeScreenState extends State<HomeScreen> {
           IconButton(
             icon: const Icon(Icons.logout),
             onPressed: _logout,
-            tooltip: 'Cerrar sesión',
+            tooltip: 'Cerrar sesion',
           ),
         ],
       ),
@@ -77,7 +72,6 @@ class _HomeScreenState extends State<HomeScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Header con datos del usuario
                 Padding(
                   padding: const EdgeInsets.all(20),
                   child: Column(
@@ -90,7 +84,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                '¡Bienvenido de nuevo,',
+                                'Bienvenido de nuevo,',
                                 style: TextStyle(
                                   color: Colors.white.withOpacity(0.8),
                                   fontSize: 14,
@@ -127,7 +121,6 @@ class _HomeScreenState extends State<HomeScreen> {
                         ],
                       ),
                       const SizedBox(height: 20),
-                      // Mini card de fecha y día
                       Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 16,
@@ -152,29 +145,30 @@ class _HomeScreenState extends State<HomeScreen> {
                                 fontWeight: FontWeight.w500,
                               ),
                             ),
-                            const Icon(Icons.calendar_today,
-                                color: Colors.white, size: 14),
+                            const Icon(
+                              Icons.calendar_today,
+                              color: Colors.white,
+                              size: 14,
+                            ),
                           ],
                         ),
                       ),
                     ],
                   ),
                 ),
-                // Sección de opciones principales
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 20, 20, 40),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Opciones Principales',
+                        'Opciones principales',
                         style: Theme.of(context).textTheme.titleLarge?.copyWith(
                               color: Colors.white,
                               fontWeight: FontWeight.bold,
                             ),
                       ),
                       const SizedBox(height: 20),
-                      // Grid de opciones
                       GridView.count(
                         crossAxisCount: 2,
                         shrinkWrap: true,
@@ -182,7 +176,6 @@ class _HomeScreenState extends State<HomeScreen> {
                         mainAxisSpacing: 16,
                         crossAxisSpacing: 16,
                         children: [
-                          // Nuevo Resguardo
                           AnimatedMenuItem(
                             title: 'Nuevo Resguardo',
                             subtitle: 'Crear un nuevo resguardo',
@@ -191,7 +184,6 @@ class _HomeScreenState extends State<HomeScreen> {
                             backgroundColor: const Color(0xFF26C6DA),
                             onTap: () => _navigateTo('/new_receipt'),
                           ),
-                          // Usuarios
                           AnimatedMenuItem(
                             title: 'Usuarios',
                             subtitle: 'Gestionar usuarios',
@@ -200,7 +192,6 @@ class _HomeScreenState extends State<HomeScreen> {
                             backgroundColor: const Color(0xFFF59E42),
                             onTap: () => _navigateTo('/users'),
                           ),
-                          // Resguardos
                           AnimatedMenuItem(
                             title: 'Resguardos',
                             subtitle: 'Ver todos los resguardos',
@@ -209,7 +200,6 @@ class _HomeScreenState extends State<HomeScreen> {
                             backgroundColor: const Color(0xFF2C3E50),
                             onTap: () => _navigateTo('/receipts'),
                           ),
-                          // Nuevo Usuario
                           AnimatedMenuItem(
                             title: 'Nuevo Usuario',
                             subtitle: 'Agregar usuario',
@@ -218,7 +208,6 @@ class _HomeScreenState extends State<HomeScreen> {
                             backgroundColor: const Color(0xFF3D5A80),
                             onTap: () => _navigateTo('/new_user'),
                           ),
-                          // Inventario
                           AnimatedMenuItem(
                             title: 'Inventario',
                             subtitle: 'Gestionar inventario',
@@ -227,7 +216,6 @@ class _HomeScreenState extends State<HomeScreen> {
                             backgroundColor: const Color(0xFF5E7B8C),
                             onTap: () => _navigateTo('/inventory'),
                           ),
-                          // Historial
                           AnimatedMenuItem(
                             title: 'Historial',
                             subtitle: 'Ver actividades',
@@ -236,6 +224,15 @@ class _HomeScreenState extends State<HomeScreen> {
                             backgroundColor: const Color(0xFF7B68A6),
                             onTap: () => _navigateTo('/history'),
                           ),
+                          if (showGame)
+                            AnimatedMenuItem(
+                              title: 'Zona Arcade',
+                              subtitle: 'Minijuego secreto',
+                              icon: Icons.sports_esports,
+                              iconColor: Colors.white,
+                              backgroundColor: const Color(0xFFE44D8C),
+                              onTap: () => _navigateTo('/secret_game'),
+                            ),
                         ],
                       ),
                     ],
@@ -246,7 +243,6 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
       ),
-      // Drawer de perfil
       drawer: Drawer(
         child: Container(
           decoration: const BoxDecoration(
@@ -295,9 +291,9 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ),
                     const SizedBox(height: 12),
-                    const Text(
-                      'Jose Diaz',
-                      style: TextStyle(
+                    Text(
+                      userName,
+                      style: const TextStyle(
                         color: Colors.white,
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
@@ -305,7 +301,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Administrador',
+                      showGame ? 'Usuario especial' : 'Administrador',
                       style: TextStyle(
                         color: Colors.white.withOpacity(0.8),
                         fontSize: 12,
@@ -321,19 +317,25 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               _DrawerItem(
                 icon: Icons.settings,
-                title: 'Configuración',
+                title: 'Configuracion',
                 onTap: () => _navigateTo('/settings'),
               ),
-              _DrawerItem(
-                icon: Icons.info,
-                title: 'Acerca de',
-                onTap: () => _navigateTo('/about'),
-              ),
+              if (showGame)
+                _DrawerItem(
+                  icon: Icons.videogame_asset_rounded,
+                  title: 'Zona Arcade',
+                  onTap: () => _navigateTo('/secret_game'),
+                ),
               const Divider(color: Colors.white24, height: 20),
               _DrawerItem(
                 icon: Icons.logout,
-                title: 'Cerrar Sesión',
-                onTap: () => Navigator.pushReplacementNamed(context, '/login'),
+                title: 'Cerrar sesion',
+                onTap: () {
+                  AuthService.instance.logout().then((_) {
+                    if (!mounted) return;
+                    Navigator.pushReplacementNamed(context, '/login');
+                  });
+                },
               ),
             ],
           ),
@@ -346,10 +348,10 @@ class _HomeScreenState extends State<HomeScreen> {
     const days = [
       'Lun',
       'Mar',
-      'Mié',
+      'Mie',
       'Jue',
       'Vie',
-      'Sáb',
+      'Sab',
       'Dom',
     ];
     return days[weekday - 1];
