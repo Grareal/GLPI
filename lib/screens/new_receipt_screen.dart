@@ -104,7 +104,8 @@ class _NewReceiptScreenState extends State<NewReceiptScreen> {
               child: Container(
                 constraints: const BoxConstraints(maxWidth: 760, maxHeight: 620),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: Theme.of(context).dialogTheme.backgroundColor ??
+                      Theme.of(context).cardColor,
                   borderRadius: BorderRadius.circular(24),
                   boxShadow: [
                     BoxShadow(
@@ -186,7 +187,10 @@ class _NewReceiptScreenState extends State<NewReceiptScreen> {
                             Container(
                               padding: const EdgeInsets.all(6),
                               decoration: BoxDecoration(
-                                color: Colors.grey[100],
+                                color:
+                                    Theme.of(context).brightness == Brightness.dark
+                                        ? const Color(0xFF111826)
+                                        : Colors.grey[100],
                                 borderRadius: BorderRadius.circular(14),
                                 border: Border.all(
                                   color: AppColors.primaryBlue.withOpacity(0.08),
@@ -200,7 +204,7 @@ class _NewReceiptScreenState extends State<NewReceiptScreen> {
                                         vertical: 12,
                                       ),
                                       decoration: BoxDecoration(
-                                        color: Colors.white,
+                                        color: Theme.of(context).cardColor,
                                         borderRadius: BorderRadius.circular(10),
                                       ),
                                       child: const Text(
@@ -208,7 +212,7 @@ class _NewReceiptScreenState extends State<NewReceiptScreen> {
                                         textAlign: TextAlign.center,
                                         style: TextStyle(
                                           fontWeight: FontWeight.bold,
-                                          color: AppColors.darkText,
+                                          color: AppColors.mediumText,
                                         ),
                                       ),
                                     ),
@@ -236,7 +240,10 @@ class _NewReceiptScreenState extends State<NewReceiptScreen> {
                             Container(
                               padding: const EdgeInsets.all(18),
                               decoration: BoxDecoration(
-                                color: Colors.grey[50],
+                                color:
+                                    Theme.of(context).brightness == Brightness.dark
+                                        ? const Color(0xFF111826)
+                                        : Colors.grey[50],
                                 borderRadius: BorderRadius.circular(18),
                                 border: Border.all(
                                   color: AppColors.primaryBlue.withOpacity(0.08),
@@ -272,6 +279,26 @@ class _NewReceiptScreenState extends State<NewReceiptScreen> {
                                           controller: searchController,
                                           prefixIcon: Icons.inventory_2_outlined,
                                           iconButton: Icons.search,
+                                          trailingIcon:
+                                              selectedCriteria == 'No. Serie'
+                                                  ? Icons.camera_alt_outlined
+                                                  : null,
+                                          onTrailingIconPressed:
+                                              selectedCriteria == 'No. Serie'
+                                                  ? () {
+                                                      ScaffoldMessenger.of(context)
+                                                          .showSnackBar(
+                                                        const SnackBar(
+                                                          content: Text(
+                                                            'Escaneo QR para numero de serie disponible proximamente',
+                                                          ),
+                                                          backgroundColor:
+                                                              AppColors
+                                                                  .primaryBlue,
+                                                        ),
+                                                      );
+                                                    }
+                                                  : null,
                                           onIconPressed: () {},
                                         ),
                                       ],
@@ -309,6 +336,26 @@ class _NewReceiptScreenState extends State<NewReceiptScreen> {
                                           controller: searchController,
                                           prefixIcon: Icons.inventory_2_outlined,
                                           iconButton: Icons.search,
+                                          trailingIcon:
+                                              selectedCriteria == 'No. Serie'
+                                                  ? Icons.camera_alt_outlined
+                                                  : null,
+                                          onTrailingIconPressed:
+                                              selectedCriteria == 'No. Serie'
+                                                  ? () {
+                                                      ScaffoldMessenger.of(context)
+                                                          .showSnackBar(
+                                                        const SnackBar(
+                                                          content: Text(
+                                                            'Escaneo QR para numero de serie disponible proximamente',
+                                                          ),
+                                                          backgroundColor:
+                                                              AppColors
+                                                                  .primaryBlue,
+                                                        ),
+                                                      );
+                                                    }
+                                                  : null,
                                           onIconPressed: () {},
                                         ),
                                       ),
@@ -320,7 +367,7 @@ class _NewReceiptScreenState extends State<NewReceiptScreen> {
                             const SizedBox(height: 18),
                             Container(
                               decoration: BoxDecoration(
-                                color: Colors.white,
+                                color: Theme.of(context).cardColor,
                                 borderRadius: BorderRadius.circular(18),
                                 border: Border.all(
                                   color: AppColors.primaryBlue.withOpacity(0.08),
@@ -331,27 +378,36 @@ class _NewReceiptScreenState extends State<NewReceiptScreen> {
                                   Container(
                                     padding: const EdgeInsets.all(16),
                                     decoration: BoxDecoration(
-                                      color: Colors.grey[50],
+                                      color: Theme.of(context).brightness ==
+                                              Brightness.dark
+                                          ? const Color(0xFF121A27)
+                                          : Colors.grey[50],
                                       borderRadius: const BorderRadius.vertical(
                                         top: Radius.circular(18),
                                       ),
                                     ),
                                     child: Row(
                                       children: [
-                                        const Expanded(
+                                        Expanded(
                                           child: Text(
                                             'Resultados',
                                             style: TextStyle(
                                               fontWeight: FontWeight.bold,
                                               fontSize: 14,
-                                              color: AppColors.darkText,
+                                              color: Theme.of(context)
+                                                  .textTheme
+                                                  .titleLarge
+                                                  ?.color,
                                             ),
                                           ),
                                         ),
                                         Text(
                                           '1 articulo encontrado',
                                           style: TextStyle(
-                                            color: Colors.grey[600],
+                                            color: Theme.of(context)
+                                                .textTheme
+                                                .bodyMedium
+                                                ?.color,
                                             fontSize: 12,
                                           ),
                                         ),
@@ -390,7 +446,9 @@ class _NewReceiptScreenState extends State<NewReceiptScreen> {
                     Container(
                       padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
                       decoration: BoxDecoration(
-                        color: Colors.grey[50],
+                        color: Theme.of(context).brightness == Brightness.dark
+                            ? const Color(0xFF121A27)
+                            : Colors.grey[50],
                         borderRadius: const BorderRadius.vertical(
                           bottom: Radius.circular(24),
                         ),
@@ -429,11 +487,13 @@ class _NewReceiptScreenState extends State<NewReceiptScreen> {
             width: double.infinity,
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: Theme.of(context).cardColor,
               borderRadius: BorderRadius.circular(24),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withOpacity(0.12),
+                  color: Colors.black.withOpacity(
+                    Theme.of(context).brightness == Brightness.dark ? 0.24 : 0.12,
+                  ),
                   blurRadius: 18,
                   offset: const Offset(0, 8),
                 ),
@@ -610,10 +670,14 @@ class _NewReceiptScreenState extends State<NewReceiptScreen> {
                   width: double.infinity,
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: AppColors.primaryBlue.withOpacity(0.06),
+                    color: Theme.of(context).brightness == Brightness.dark
+                        ? AppColors.primaryBlue.withOpacity(0.14)
+                        : AppColors.primaryBlue.withOpacity(0.06),
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(
-                      color: AppColors.primaryBlue.withOpacity(0.12),
+                      color: Theme.of(context).brightness == Brightness.dark
+                          ? AppColors.primaryBlue.withOpacity(0.24)
+                          : AppColors.primaryBlue.withOpacity(0.12),
                     ),
                   ),
                   child: Row(
@@ -637,7 +701,7 @@ class _NewReceiptScreenState extends State<NewReceiptScreen> {
                         child: Text(
                           'Usa esta pantalla para generar el resguardo y despues agregar el detalle de articulos asignados.',
                           style: TextStyle(
-                            color: AppColors.mediumText,
+                            color: Theme.of(context).textTheme.bodyMedium?.color,
                             fontSize: 12,
                             height: 1.45,
                           ),
@@ -778,63 +842,11 @@ class _NewReceiptScreenState extends State<NewReceiptScreen> {
   }
 
   Widget _buildTopBanner() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            AppColors.primaryBlue.withOpacity(0.92),
-            AppColors.secondaryBlue.withOpacity(0.88),
-          ],
-        ),
-        borderRadius: BorderRadius.circular(22),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 54,
-            height: 54,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
-              color: Colors.white.withOpacity(0.16),
-            ),
-            child: const Icon(
-              Icons.assignment_turned_in_outlined,
-              color: Colors.white,
-              size: 28,
-            ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Generacion de resguardo',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 22,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  'Captura todos los datos del documento, el colaborador y los articulos asignados.',
-                  style: TextStyle(
-                    color: Colors.white.withOpacity(0.88),
-                    fontSize: 13,
-                    height: 1.4,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
+    return const AppHeroHeader(
+      title: 'Generacion de resguardo',
+      subtitle:
+          'Captura todos los datos del documento, el colaborador y los articulos asignados.',
+      icon: Icons.assignment_turned_in_outlined,
     );
   }
 
@@ -890,6 +902,8 @@ class _SectionTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -897,7 +911,9 @@ class _SectionTitle extends StatelessWidget {
           width: 42,
           height: 42,
           decoration: BoxDecoration(
-            color: AppColors.primaryBlue.withOpacity(0.1),
+            color: isDark
+                ? AppColors.primaryBlue.withOpacity(0.18)
+                : AppColors.primaryBlue.withOpacity(0.1),
             borderRadius: BorderRadius.circular(14),
           ),
           child: Icon(
@@ -913,10 +929,10 @@ class _SectionTitle extends StatelessWidget {
             children: [
               Text(
                 title,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 17,
                   fontWeight: FontWeight.bold,
-                  color: AppColors.darkText,
+                  color: Theme.of(context).textTheme.titleLarge?.color,
                 ),
               ),
               const SizedBox(height: 4),
@@ -924,7 +940,7 @@ class _SectionTitle extends StatelessWidget {
                 subtitle,
                 style: TextStyle(
                   fontSize: 12,
-                  color: Colors.grey[600],
+                  color: Theme.of(context).textTheme.bodyMedium?.color,
                   height: 1.4,
                 ),
               ),
@@ -947,13 +963,19 @@ class _HeaderBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: AppColors.primaryBlue.withOpacity(0.08),
+        color: isDark
+            ? AppColors.primaryBlue.withOpacity(0.18)
+            : AppColors.primaryBlue.withOpacity(0.08),
         borderRadius: BorderRadius.circular(999),
         border: Border.all(
-          color: AppColors.primaryBlue.withOpacity(0.12),
+          color: isDark
+              ? AppColors.primaryBlue.withOpacity(0.24)
+              : AppColors.primaryBlue.withOpacity(0.12),
         ),
       ),
       child: Row(
@@ -985,6 +1007,7 @@ class _ActionField extends StatelessWidget {
   final IconData? iconButton;
   final IconData? trailingIcon;
   final VoidCallback? onIconPressed;
+  final VoidCallback? onTrailingIconPressed;
 
   const _ActionField({
     required this.label,
@@ -996,25 +1019,28 @@ class _ActionField extends StatelessWidget {
     this.iconButton,
     this.trailingIcon,
     this.onIconPressed,
+    this.onTrailingIconPressed,
   });
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           label,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.w600,
-            color: AppColors.darkText,
+            color: Theme.of(context).textTheme.bodyLarge?.color,
           ),
         ),
         const SizedBox(height: 8),
         Container(
           decoration: BoxDecoration(
-            color: AppColors.lightGray,
+            color: isDark ? const Color(0xFF111826) : AppColors.lightGray,
             borderRadius: BorderRadius.circular(12),
           ),
           child: Row(
@@ -1060,7 +1086,7 @@ class _ActionField extends StatelessWidget {
                 ),
               if (trailingIcon != null)
                 IconButton(
-                  onPressed: onIconPressed,
+                  onPressed: onTrailingIconPressed ?? onIconPressed,
                   icon: Icon(trailingIcon, color: AppColors.primaryBlue),
                 ),
             ],
@@ -1093,10 +1119,10 @@ class _SelectField extends StatelessWidget {
       children: [
         Text(
           label,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.w600,
-            color: AppColors.darkText,
+            color: Theme.of(context).textTheme.bodyLarge?.color,
           ),
         ),
         const SizedBox(height: 8),
@@ -1125,11 +1151,13 @@ class _ReceiptDetailCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.grey[50],
+        color: isDark ? const Color(0xFF111826) : Colors.grey[50],
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: AppColors.primaryBlue.withOpacity(0.08),
@@ -1147,10 +1175,10 @@ class _ReceiptDetailCard extends StatelessWidget {
                   children: [
                     Text(
                       item['descripcion'] ?? '',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.bold,
-                        color: AppColors.darkText,
+                        color: Theme.of(context).textTheme.titleLarge?.color,
                       ),
                     ),
                     const SizedBox(height: 4),
@@ -1158,7 +1186,7 @@ class _ReceiptDetailCard extends StatelessWidget {
                       'Serie: ${item['serie'] ?? ''}',
                       style: TextStyle(
                         fontSize: 12,
-                        color: Colors.grey[700],
+                        color: Theme.of(context).textTheme.bodyMedium?.color,
                       ),
                     ),
                   ],
@@ -1200,7 +1228,7 @@ class _ReceiptDetailCard extends StatelessWidget {
             item['observaciones'] ?? '',
             style: TextStyle(
               fontSize: 12,
-              color: Colors.grey[700],
+              color: Theme.of(context).textTheme.bodyMedium?.color,
             ),
           ),
           const SizedBox(height: 12),
@@ -1241,12 +1269,14 @@ class _ArticleSearchResultCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return Container(
       width: double.infinity,
       margin: const EdgeInsets.only(top: 8),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.grey[50],
+        color: isDark ? const Color(0xFF111826) : Colors.grey[50],
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: AppColors.primaryBlue.withOpacity(0.08),
@@ -1264,10 +1294,10 @@ class _ArticleSearchResultCard extends StatelessWidget {
                   children: [
                     Text(
                       descripcion,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.bold,
-                        color: AppColors.darkText,
+                        color: Theme.of(context).textTheme.titleLarge?.color,
                       ),
                     ),
                     const SizedBox(height: 4),
@@ -1317,10 +1347,12 @@ class _MetaPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: isDark ? const Color(0xFF171C24) : Colors.white,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
           color: AppColors.primaryBlue.withOpacity(0.08),
@@ -1330,14 +1362,14 @@ class _MetaPill extends StatelessWidget {
         text: TextSpan(
           style: TextStyle(
             fontSize: 11,
-            color: Colors.grey[700],
+            color: Theme.of(context).textTheme.bodyMedium?.color,
           ),
           children: [
             TextSpan(
               text: '$label: ',
-              style: const TextStyle(
+              style: TextStyle(
                 fontWeight: FontWeight.w700,
-                color: AppColors.darkText,
+                color: Theme.of(context).textTheme.bodyLarge?.color,
               ),
             ),
             TextSpan(text: value),

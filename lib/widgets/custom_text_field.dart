@@ -52,15 +52,22 @@ class _CustomTextFieldState extends State<CustomTextField> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final labelColor = Theme.of(context).textTheme.bodyMedium?.color ??
+        (isDark ? Colors.white : AppColors.darkText);
+    final fillColor = isDark ? const Color(0xFF111826) : AppColors.lightGray;
+    final iconColor =
+        isDark ? AppColors.primaryLight : AppColors.primaryBlue;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           widget.label,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.w600,
-            color: AppColors.darkText,
+            color: labelColor,
           ),
         ),
         const SizedBox(height: 8),
@@ -76,7 +83,7 @@ class _CustomTextFieldState extends State<CustomTextField> {
           decoration: InputDecoration(
             hintText: widget.hint,
             prefixIcon: widget.prefixIcon != null
-                ? Icon(widget.prefixIcon!, color: AppColors.primaryBlue)
+                ? Icon(widget.prefixIcon!, color: iconColor)
                 : null,
             suffixIcon: widget.suffixIcon != null
                 ? GestureDetector(
@@ -85,12 +92,12 @@ class _CustomTextFieldState extends State<CustomTextField> {
                     },
                     child: Icon(
                       widget.suffixIcon,
-                      color: AppColors.primaryBlue,
+                      color: iconColor,
                     ),
                   )
                 : null,
             filled: true,
-            fillColor: AppColors.lightGray,
+            fillColor: fillColor,
             contentPadding: const EdgeInsets.symmetric(
               horizontal: 16,
               vertical: 14,

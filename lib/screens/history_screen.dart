@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../themes/app_colors.dart';
 import '../widgets/index.dart';
 
@@ -18,15 +19,19 @@ class _HistoryScreenState extends State<HistoryScreen> {
       'user': 'Jose Diaz',
       'action': 'Crear Resguardo',
       'details': 'RES-2024-001',
-      'icon': Icons.receipt_long,
+      'description': 'Se genero un nuevo resguardo para el usuario EQ-0001.',
+      'module': 'Resguardos',
+      'icon': Icons.receipt_long_outlined,
       'color': const Color(0xFF26C6DA),
     },
     {
       'timestamp': '02/04/2024 13:15',
       'user': 'Maria Lopez',
       'action': 'Actualizar Inventario',
-      'details': 'Laptop HP',
-      'icon': Icons.edit,
+      'details': 'Laptop HP ProBook',
+      'description': 'Se ajusto la existencia y ubicacion del articulo.',
+      'module': 'Inventario',
+      'icon': Icons.inventory_2_outlined,
       'color': const Color(0xFFF59E42),
     },
     {
@@ -34,7 +39,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
       'user': 'Admin',
       'action': 'Crear Usuario',
       'details': 'Juan Martinez',
-      'icon': Icons.person_add,
+      'description': 'Alta de colaborador para el area de operaciones.',
+      'module': 'Usuarios',
+      'icon': Icons.person_add_alt_1_outlined,
       'color': const Color(0xFF3D5A80),
     },
     {
@@ -42,7 +49,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
       'user': 'Jose Diaz',
       'action': 'Eliminar Item',
       'details': 'Mouse viejo',
-      'icon': Icons.delete,
+      'description': 'Articulo removido por baja definitiva de inventario.',
+      'module': 'Inventario',
+      'icon': Icons.delete_outline,
       'color': AppColors.error,
     },
     {
@@ -50,7 +59,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
       'user': 'Carlos Gutierrez',
       'action': 'Actualizar Usuario',
       'details': 'EQ-0004',
-      'icon': Icons.edit_attributes,
+      'description': 'Se modifico la razon social y puesto del usuario.',
+      'module': 'Usuarios',
+      'icon': Icons.manage_accounts_outlined,
       'color': const Color(0xFF7B68A6),
     },
   ];
@@ -71,13 +82,20 @@ class _HistoryScreenState extends State<HistoryScreen> {
   }
 
   void _filterHistory() {
-    final query = _searchController.text.toLowerCase();
+    final query = _searchController.text.toLowerCase().trim();
     setState(() {
       filteredHistory = history.where((item) {
-        final matchesUser = item['user'].toLowerCase().contains(query);
-        final matchesAction = item['action'].toLowerCase().contains(query);
-        final matchesDetails = item['details'].toLowerCase().contains(query);
-        return matchesUser || matchesAction || matchesDetails;
+        final matchesUser = item['user'].toString().toLowerCase().contains(query);
+        final matchesAction = item['action'].toString().toLowerCase().contains(query);
+        final matchesDetails =
+            item['details'].toString().toLowerCase().contains(query);
+        final matchesModule =
+            item['module'].toString().toLowerCase().contains(query);
+        return query.isEmpty ||
+            matchesUser ||
+            matchesAction ||
+            matchesDetails ||
+            matchesModule;
       }).toList();
     });
   }
@@ -86,9 +104,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: Colors.white,
-        title: const Text('Cerrar Sesión'),
-        content: const Text('¿Estás seguro de que deseas cerrar sesión?'),
+        title: const Text('Cerrar Sesion'),
+        content: const Text('Estas seguro de que deseas cerrar sesion?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
@@ -100,7 +117,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
               Navigator.pushReplacementNamed(context, '/login');
             },
             child: const Text(
-              'Cerrar Sesión',
+              'Cerrar Sesion',
               style: TextStyle(color: AppColors.error),
             ),
           ),
@@ -111,6 +128,13 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final receiptsActions = history
+        .where((item) => item['module'].toString().toLowerCase() == 'resguardos')
+        .length;
+    final inventoryActions = history
+        .where((item) => item['module'].toString().toLowerCase() == 'inventario')
+        .length;
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Historial'),
@@ -118,7 +142,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
           IconButton(
             icon: const Icon(Icons.logout),
             onPressed: _logout,
-            tooltip: 'Cerrar sesión',
+            tooltip: 'Cerrar sesion',
           ),
         ],
       ),
@@ -128,135 +152,273 @@ class _HistoryScreenState extends State<HistoryScreen> {
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Buscador
+                _buildTopBanner(),
+                const SizedBox(height: 16),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: [
+                    _HistoryBadge(
+                      icon: Icons.history_toggle_off,
+                      label: '${history.length} movimientos',
+                    ),
+                    _HistoryBadge(
+                      icon: Icons.receipt_long_outlined,
+                      label: '$receiptsActions resguardos',
+                    ),
+                    _HistoryBadge(
+                      icon: Icons.inventory_2_outlined,
+                      label: '$inventoryActions inventario',
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 24),
                 CustomTextField(
                   label: 'Buscar en historial',
-                  hint: 'Usuario, acción o detalles...',
+                  hint: 'Usuario, accion, modulo o detalle...',
                   controller: _searchController,
                   prefixIcon: Icons.search,
                   onChanged: (_) => _filterHistory(),
                 ),
                 const SizedBox(height: 24),
-
-                // Lista de historial
                 if (filteredHistory.isEmpty)
                   Container(
+                    width: double.infinity,
                     padding: const EdgeInsets.all(32),
-                    child: Text(
-                      'No se encontraron actividades',
-                      style: TextStyle(
-                        color: Colors.white.withOpacity(0.7),
-                        fontSize: 16,
-                      ),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).cardColor,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Column(
+                      children: [
+                        Icon(
+                          Icons.history_outlined,
+                          size: 42,
+                          color: Colors.grey[400],
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          'No se encontraron actividades',
+                          style: TextStyle(
+                            color: Theme.of(context).textTheme.bodyMedium?.color,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
                     ),
                   )
                 else
-                  ListView.builder(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    itemCount: filteredHistory.length,
-                    itemBuilder: (context, index) {
-                      final item = filteredHistory[index];
-
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: Container(
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(12),
-                            color: Colors.white,
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withOpacity(0.1),
-                                blurRadius: 12,
-                                offset: const Offset(0, 4),
-                              ),
-                            ],
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.all(16),
-                            child: Row(
-                              children: [
-                                // Icono de acción
-                                Container(
-                                  width: 50,
-                                  height: 50,
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    color: (item['color'] as Color?)?.withOpacity(0.2) ??
-                                        AppColors.primaryBlue.withOpacity(0.2),
-                                  ),
-                                  child: Icon(
-                                    item['icon'],
-                                    color: item['color'] ?? AppColors.primaryBlue,
-                                  ),
-                                ),
-                                const SizedBox(width: 16),
-                                // Información
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        item['action'],
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 14,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 6),
-                                      Text(
-                                        item['details'],
-                                        style: const TextStyle(
-                                          fontSize: 12,
-                                          color: AppColors.mediumText,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 4),
-                                      Row(
-                                        children: [
-                                          Text(
-                                            item['user'],
-                                            style: TextStyle(
-                                              fontSize: 11,
-                                              color: Colors.grey[600],
-                                              fontWeight: FontWeight.w500,
-                                            ),
-                                          ),
-                                          const SizedBox(width: 8),
-                                          Container(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 6,
-                                              vertical: 2,
-                                            ),
-                                            decoration: BoxDecoration(
-                                              borderRadius: BorderRadius.circular(4),
-                                              color: Colors.grey[200],
-                                            ),
-                                            child: Text(
-                                              item['timestamp'],
-                                              style: TextStyle(
-                                                fontSize: 10,
-                                                color: Colors.grey[600],
-                                              ),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
+                  ...filteredHistory.map((item) {
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: _HistoryCard(item: item),
+                    );
+                  }),
               ],
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildTopBanner() {
+    return const AppHeroHeader(
+      title: 'Bitacora del sistema',
+      subtitle:
+          'El historial sirve para saber que paso en la app, quien lo hizo y en que momento se realizo.',
+      icon: Icons.history_toggle_off,
+    );
+  }
+}
+
+class _HistoryCard extends StatelessWidget {
+  final Map<String, dynamic> item;
+
+  const _HistoryCard({required this.item});
+
+  @override
+  Widget build(BuildContext context) {
+    final color = item['color'] as Color? ?? AppColors.primaryBlue;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+        color: Theme.of(context).cardColor,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(isDark ? 0.24 : 0.1),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 52,
+              height: 52,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(16),
+                color: color.withOpacity(0.15),
+              ),
+              child: Icon(
+                item['icon'],
+                color: color,
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          item['action'],
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 14,
+                            color: Theme.of(context).textTheme.titleLarge?.color,
+                          ),
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.primaryBlue.withOpacity(0.08),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          item['module'],
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.primaryBlue,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    item['details'],
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.mediumText,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    item['description'],
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: Theme.of(context).textTheme.bodyMedium?.color,
+                      height: 1.4,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 8,
+                    children: [
+                      _HistoryMetaItem(label: 'Usuario', value: item['user']),
+                      _HistoryMetaItem(label: 'Fecha', value: item['timestamp']),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _HistoryBadge extends StatelessWidget {
+  final IconData icon;
+  final String label;
+
+  const _HistoryBadge({
+    required this.icon,
+    required this.label,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: isDark
+            ? AppColors.primaryBlue.withOpacity(0.18)
+            : AppColors.primaryBlue.withOpacity(0.08),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(
+          color: isDark
+              ? AppColors.primaryBlue.withOpacity(0.24)
+              : AppColors.primaryBlue.withOpacity(0.12),
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 16, color: AppColors.primaryBlue),
+          const SizedBox(width: 8),
+          Text(
+            label,
+            style: const TextStyle(
+              color: AppColors.primaryBlue,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _HistoryMetaItem extends StatelessWidget {
+  final String label;
+  final String value;
+
+  const _HistoryMetaItem({
+    required this.label,
+    required this.value,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return RichText(
+      text: TextSpan(
+        style: TextStyle(
+          fontSize: 11,
+          color: Theme.of(context).textTheme.bodyMedium?.color,
+        ),
+        children: [
+          TextSpan(
+            text: '$label: ',
+            style: TextStyle(
+              fontWeight: FontWeight.w600,
+              color: Theme.of(context).textTheme.bodyLarge?.color,
+            ),
+          ),
+          TextSpan(text: value),
+        ],
       ),
     );
   }

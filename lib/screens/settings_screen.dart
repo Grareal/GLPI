@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../services/index.dart';
 import '../themes/app_colors.dart';
 import '../widgets/index.dart';
 
@@ -11,42 +13,49 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   bool _notificationsEnabled = true;
-  bool _darkModeEnabled = false;
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final surfaceColor = isDark ? const Color(0xFF171C24) : Colors.white;
+
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Configuración'),
+        title: const Text('Configuracion'),
       ),
       body: AnimatedBackground(
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            // Sección de Cuenta
+            const AppHeroHeader(
+              title: 'Configuracion de la app',
+              subtitle:
+                  'Administra preferencias generales, apariencia y accesos rapidos del sistema.',
+              icon: Icons.settings_outlined,
+            ),
+            const SizedBox(height: 24),
             _SettingsSectionHeader('Cuenta'),
             const SizedBox(height: 12),
             _SettingsTile(
               icon: Icons.person,
               title: 'Mi Perfil',
-              subtitle: 'Ver y editar información personal',
+              subtitle: 'Ver y editar informacion personal',
               onTap: () {},
             ),
             const SizedBox(height: 8),
             _SettingsTile(
               icon: Icons.lock,
-              title: 'Cambiar Contraseña',
-              subtitle: 'Actualiza tu contraseña',
+              title: 'Cambiar Contrasena',
+              subtitle: 'Actualiza tu contrasena',
               onTap: () {},
             ),
             const SizedBox(height: 30),
-            // Sección de Notificaciones
             _SettingsSectionHeader('Notificaciones'),
             const SizedBox(height: 12),
             Container(
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(12),
-                color: Colors.white,
+                color: surfaceColor,
               ),
               child: SwitchListTile(
                 contentPadding: const EdgeInsets.symmetric(
@@ -63,30 +72,35 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ),
             const SizedBox(height: 30),
-            // Sección de Apariencia
             _SettingsSectionHeader('Apariencia'),
             const SizedBox(height: 12),
             Container(
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(12),
-                color: Colors.white,
+                color: surfaceColor,
               ),
-              child: SwitchListTile(
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 8,
-                ),
-                title: const Text('Modo Oscuro'),
-                subtitle: const Text('Usa tema oscuro'),
-                value: _darkModeEnabled,
-                onChanged: (value) {
-                  setState(() => _darkModeEnabled = value);
+              child: ValueListenableBuilder<ThemeMode>(
+                valueListenable: ThemeService.instance.themeMode,
+                builder: (context, themeMode, _) {
+                  return SwitchListTile(
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
+                    title: const Text('Modo Oscuro'),
+                    subtitle: const Text(
+                      'Guarda tu preferencia incluso al cerrar la app',
+                    ),
+                    value: themeMode == ThemeMode.dark,
+                    onChanged: (value) async {
+                      await ThemeService.instance.toggleDarkMode(value);
+                    },
+                    activeThumbColor: AppColors.primaryBlue,
+                  );
                 },
-                activeThumbColor: AppColors.primaryBlue,
               ),
             ),
             const SizedBox(height: 30),
-            // Sección de Ayuda
             _SettingsSectionHeader('Ayuda'),
             const SizedBox(height: 12),
             _SettingsTile(
@@ -99,13 +113,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
             _SettingsTile(
               icon: Icons.info,
               title: 'Acerca de',
-              subtitle: 'Versión y información de la app',
+              subtitle: 'Version e informacion de la app',
               onTap: () {},
             ),
             const SizedBox(height: 30),
-            // Botón de cerrar sesión
             CustomButton(
-              label: 'Cerrar Sesión',
+              label: 'Cerrar Sesion',
               onPressed: () {
                 Navigator.pushReplacementNamed(context, '/login');
               },
@@ -128,10 +141,10 @@ class _SettingsSectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       title,
-      style: const TextStyle(
+      style: TextStyle(
         fontSize: 16,
         fontWeight: FontWeight.bold,
-        color: AppColors.darkText,
+        color: Theme.of(context).textTheme.titleLarge?.color,
       ),
     );
   }
@@ -155,7 +168,7 @@ class _SettingsTile extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(12),
-        color: Colors.white,
+        color: Theme.of(context).cardColor,
       ),
       child: ListTile(
         leading: Icon(icon, color: AppColors.primaryBlue),

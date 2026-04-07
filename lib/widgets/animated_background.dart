@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
-/// Widget para animar el fondo con partículas oscilantes
+import '../themes/app_colors.dart';
+
+/// Widget para animar el fondo con particulas oscilantes.
 class AnimatedBackground extends StatefulWidget {
   final Widget child;
   final Color baseColor;
@@ -43,37 +45,39 @@ class _AnimatedBackgroundState extends State<AnimatedBackground>
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return Stack(
       children: [
-        // Fondo gradiente base
         Container(
-          decoration: const BoxDecoration(
+          decoration: BoxDecoration(
             gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [
-                Color(0xFF87CEEB),
-                Color(0xFF4DB8FF),
-              ],
+              colors: isDark
+                  ? const [
+                      Color(0xFF09101B),
+                      Color(0xFF0F1E33),
+                      Color(0xFF11304D),
+                    ]
+                  : const [
+                      Color(0xFF87CEEB),
+                      Color(0xFF4DB8FF),
+                    ],
             ),
           ),
         ),
-        // Capas animadas de círculos para efecto flotante
         AnimatedBuilder(
           animation: _controller1,
           builder: (context, child) {
             return Positioned(
-              top: 50 + (sin(_controller1.value * 2 * 3.14159) * 20),
+              top: 50 + (_sin(_controller1.value * 2 * 3.14159) * 20),
               left: 30,
               child: Opacity(
-                opacity: 0.15,
-                child: Container(
-                  width: 150,
-                  height: 150,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: Colors.white,
-                  ),
+                opacity: isDark ? 0.08 : 0.15,
+                child: _FloatingCircle(
+                  size: 150,
+                  color: isDark ? AppColors.primaryLight : Colors.white,
                 ),
               ),
             );
@@ -83,17 +87,13 @@ class _AnimatedBackgroundState extends State<AnimatedBackground>
           animation: _controller1,
           builder: (context, child) {
             return Positioned(
-              bottom: 100 + (sin((_controller1.value + 0.5) * 2 * 3.14159) * 30),
+              bottom: 100 + (_sin((_controller1.value + 0.5) * 2 * 3.14159) * 30),
               right: 20,
               child: Opacity(
-                opacity: 0.1,
-                child: Container(
-                  width: 200,
-                  height: 200,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: Colors.white,
-                  ),
+                opacity: isDark ? 0.06 : 0.1,
+                child: _FloatingCircle(
+                  size: 200,
+                  color: isDark ? AppColors.secondaryBlue : Colors.white,
                 ),
               ),
             );
@@ -103,30 +103,46 @@ class _AnimatedBackgroundState extends State<AnimatedBackground>
           animation: _controller2,
           builder: (context, child) {
             return Positioned(
-              top: 200 + (sin(_controller2.value * 2 * 3.14159) * 25),
+              top: 200 + (_sin(_controller2.value * 2 * 3.14159) * 25),
               right: 50,
               child: Opacity(
-                opacity: 0.12,
-                child: Container(
-                  width: 120,
-                  height: 120,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: Colors.white,
-                  ),
+                opacity: isDark ? 0.07 : 0.12,
+                child: _FloatingCircle(
+                  size: 120,
+                  color: isDark ? AppColors.primaryBlue : Colors.white,
                 ),
               ),
             );
           },
         ),
-        // Contenido encima del fondo animado
         widget.child,
       ],
     );
   }
 }
 
-// Función auxiliar para usar sin en Dart
-double sin(double x) {
-  return (x - (x * x * x / 6) + (x * x * x * x * x / 120));
+class _FloatingCircle extends StatelessWidget {
+  final double size;
+  final Color color;
+
+  const _FloatingCircle({
+    required this.size,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: color,
+      ),
+    );
+  }
+}
+
+double _sin(double x) {
+  return x - (x * x * x / 6) + (x * x * x * x * x / 120);
 }

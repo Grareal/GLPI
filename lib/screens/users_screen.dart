@@ -153,7 +153,6 @@ class _UsersScreenState extends State<UsersScreen> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: Colors.white,
         title: const Text('Cerrar Sesion'),
         content: const Text('Estas seguro de que deseas cerrar sesion?'),
         actions: [
@@ -271,9 +270,11 @@ class _UserCardState extends State<_UserCard> {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 560, maxHeight: 640),
           child: Container(
+            color: Colors.transparent,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(24),
-              color: Colors.white,
+              color: Theme.of(context).dialogTheme.backgroundColor ??
+                  Theme.of(context).cardColor,
               boxShadow: [
                 BoxShadow(
                   color: Colors.black.withOpacity(0.18),
@@ -436,7 +437,9 @@ class _UserCardState extends State<_UserCard> {
                 Container(
                   padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
                   decoration: BoxDecoration(
-                    color: Colors.grey[50],
+                    color: Theme.of(context).brightness == Brightness.dark
+                        ? const Color(0xFF121A27)
+                        : Colors.grey[50],
                     borderRadius: const BorderRadius.vertical(
                       bottom: Radius.circular(24),
                     ),
@@ -524,13 +527,15 @@ class _UserCardState extends State<_UserCard> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return Container(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(12),
-        color: Colors.white,
+        color: Theme.of(context).cardColor,
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.1),
+            color: Colors.black.withOpacity(isDark ? 0.24 : 0.1),
             blurRadius: 12,
             offset: const Offset(0, 4),
           ),
@@ -598,7 +603,7 @@ class _UserCardState extends State<_UserCard> {
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.bold,
-                          color: Colors.grey[600],
+                          color: Theme.of(context).textTheme.bodyMedium?.color,
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -620,7 +625,9 @@ class _UserCardState extends State<_UserCard> {
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(12),
-                          color: Colors.grey[100],
+                          color: isDark
+                              ? const Color(0xFF111826)
+                              : Colors.grey[100],
                           border: Border.all(
                             color: AppColors.primaryBlue.withOpacity(0.08),
                           ),
@@ -717,11 +724,13 @@ class _DetailSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.grey[50],
+        color: isDark ? const Color(0xFF111826) : Colors.grey[50],
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: AppColors.primaryBlue.withOpacity(0.08),
@@ -736,10 +745,10 @@ class _DetailSection extends StatelessWidget {
               const SizedBox(width: 8),
               Text(
                 title,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.bold,
-                  color: AppColors.darkText,
+                  color: Theme.of(context).textTheme.titleLarge?.color,
                 ),
               ),
             ],
@@ -772,16 +781,16 @@ class _InfoRow extends StatelessWidget {
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
-                color: Colors.grey[600],
+                color: Theme.of(context).textTheme.bodyMedium?.color,
               ),
             ),
           ),
           Expanded(
             child: Text(
               value,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
-                color: AppColors.darkText,
+                color: Theme.of(context).textTheme.bodyLarge?.color,
               ),
             ),
           ),
@@ -806,14 +815,14 @@ class _ReceiptMetaItem extends StatelessWidget {
       text: TextSpan(
         style: TextStyle(
           fontSize: 11,
-          color: Colors.grey[700],
+          color: Theme.of(context).textTheme.bodyMedium?.color,
         ),
         children: [
           TextSpan(
             text: '$label: ',
-            style: const TextStyle(
+            style: TextStyle(
               fontWeight: FontWeight.w600,
-              color: AppColors.darkText,
+              color: Theme.of(context).textTheme.bodyLarge?.color,
             ),
           ),
           TextSpan(text: value),
