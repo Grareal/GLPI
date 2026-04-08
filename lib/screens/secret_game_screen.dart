@@ -479,7 +479,7 @@ class _SecretGameScreenState extends State<SecretGameScreen> {
         borderRadius: BorderRadius.circular(24),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(
+            color: Colors.black.withValues(alpha: 
               Theme.of(context).brightness == Brightness.dark ? 0.22 : 0.10,
             ),
             blurRadius: 18,
@@ -516,10 +516,10 @@ class _SecretGameScreenState extends State<SecretGameScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             decoration: BoxDecoration(
               color: Theme.of(context).brightness == Brightness.dark
-                  ? AppColors.primaryBlue.withOpacity(0.16)
-                  : AppColors.primaryBlue.withOpacity(0.08),
+                  ? AppColors.primaryBlue.withValues(alpha: 0.16)
+                  : AppColors.primaryBlue.withValues(alpha: 0.08),
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: AppColors.primaryBlue.withOpacity(0.12)),
+              border: Border.all(color: AppColors.primaryBlue.withValues(alpha: 0.12)),
             ),
             child: Row(
               children: [
@@ -556,7 +556,7 @@ class _SecretGameScreenState extends State<SecretGameScreen> {
                           : const [Color(0xFFEAF5FF), Color(0xFFD6F4FF)],
                     ),
                     border: Border.all(
-                      color: AppColors.primaryBlue.withOpacity(0.16),
+                      color: AppColors.primaryBlue.withValues(alpha: 0.16),
                     ),
                   ),
                   child: Stack(
@@ -576,7 +576,7 @@ class _SecretGameScreenState extends State<SecretGameScreen> {
                                 color: target.color,
                                 boxShadow: [
                                   BoxShadow(
-                                    color: target.color.withOpacity(0.35),
+                                    color: target.color.withValues(alpha: 0.35),
                                     blurRadius: 16,
                                     offset: const Offset(0, 6),
                                   ),
@@ -631,7 +631,7 @@ class _SecretGameScreenState extends State<SecretGameScreen> {
         borderRadius: BorderRadius.circular(24),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(
+            color: Colors.black.withValues(alpha: 
               Theme.of(context).brightness == Brightness.dark ? 0.22 : 0.10,
             ),
             blurRadius: 18,
@@ -713,7 +713,7 @@ class _SecretGameScreenState extends State<SecretGameScreen> {
                                 borderRadius: BorderRadius.circular(20),
                                 boxShadow: [
                                   BoxShadow(
-                                    color: Colors.orange.withOpacity(0.25),
+                                    color: Colors.orange.withValues(alpha: 0.25),
                                     blurRadius: 14,
                                     offset: const Offset(0, 8),
                                   ),
@@ -767,7 +767,7 @@ class _SecretGameScreenState extends State<SecretGameScreen> {
           borderRadius: BorderRadius.circular(18),
           boxShadow: [
             BoxShadow(
-              color: const Color(0xFF2EC66D).withOpacity(0.22),
+              color: const Color(0xFF2EC66D).withValues(alpha: 0.22),
               blurRadius: 12,
               offset: const Offset(0, 6),
             ),
@@ -832,11 +832,11 @@ class _GameBadge extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
         color: Theme.of(context).brightness == Brightness.dark
-            ? AppColors.primaryBlue.withOpacity(0.18)
-            : AppColors.primaryBlue.withOpacity(0.10),
+            ? AppColors.primaryBlue.withValues(alpha: 0.18)
+            : AppColors.primaryBlue.withValues(alpha: 0.10),
         borderRadius: BorderRadius.circular(999),
         border: Border.all(
-          color: AppColors.primaryBlue.withOpacity(0.18),
+          color: AppColors.primaryBlue.withValues(alpha: 0.18),
         ),
       ),
       child: Row(
@@ -873,7 +873,7 @@ class _CenterOverlay extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 16),
         decoration: BoxDecoration(
-          color: Colors.black.withOpacity(0.18),
+          color: Colors.black.withValues(alpha: 0.18),
           borderRadius: BorderRadius.circular(18),
         ),
         child: Column(
@@ -892,7 +892,7 @@ class _CenterOverlay extends StatelessWidget {
             Text(
               subtitle,
               style: TextStyle(
-                color: Colors.white.withOpacity(0.9),
+                color: Colors.white.withValues(alpha: 0.9),
                 fontSize: 13,
                 height: 1.4,
               ),
@@ -931,14 +931,13 @@ class _PipePair {
     required this.x,
     required this.gapCenter,
     required this.gapSize,
-    this.passed = false,
-  });
+  }) : passed = false;
 }
 
 class _CloudPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()..color = Colors.white.withOpacity(0.18);
+    final paint = Paint()..color = Colors.white.withValues(alpha: 0.18);
     canvas.drawOval(
       Rect.fromLTWH(size.width * 0.10, size.height * 0.12, 90, 38),
       paint,

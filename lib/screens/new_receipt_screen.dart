@@ -296,7 +296,7 @@ class _NewReceiptScreenState extends State<NewReceiptScreen> {
               borderRadius: BorderRadius.circular(24),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withOpacity(0.18),
+                  color: Colors.black.withValues(alpha: 0.18),
                   blurRadius: 28,
                   offset: const Offset(0, 18),
                 ),
@@ -316,7 +316,7 @@ class _NewReceiptScreenState extends State<NewReceiptScreen> {
                       end: Alignment.bottomRight,
                       colors: [
                         AppColors.primaryBlue,
-                        AppColors.secondaryBlue.withOpacity(0.92),
+                        AppColors.secondaryBlue.withValues(alpha: 0.92),
                       ],
                     ),
                   ),
@@ -326,7 +326,7 @@ class _NewReceiptScreenState extends State<NewReceiptScreen> {
                         width: 46,
                         height: 46,
                         decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.16),
+                          color: Colors.white.withValues(alpha: 0.16),
                           borderRadius: BorderRadius.circular(14),
                         ),
                         child: const Icon(
@@ -351,7 +351,7 @@ class _NewReceiptScreenState extends State<NewReceiptScreen> {
                             Text(
                               'Ajusta la informacion del articulo agregado al resguardo.',
                               style: TextStyle(
-                                color: Colors.white.withOpacity(0.88),
+                                color: Colors.white.withValues(alpha: 0.88),
                                 fontSize: 12,
                               ),
                             ),
@@ -504,7 +504,7 @@ class _NewReceiptScreenState extends State<NewReceiptScreen> {
                   borderRadius: BorderRadius.circular(24),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.18),
+                      color: Colors.black.withValues(alpha: 0.18),
                       blurRadius: 28,
                       offset: const Offset(0, 18),
                     ),
@@ -524,7 +524,7 @@ class _NewReceiptScreenState extends State<NewReceiptScreen> {
                           end: Alignment.bottomRight,
                           colors: [
                             AppColors.primaryBlue,
-                            AppColors.secondaryBlue.withOpacity(0.92),
+                            AppColors.secondaryBlue.withValues(alpha: 0.92),
                           ],
                         ),
                       ),
@@ -534,7 +534,7 @@ class _NewReceiptScreenState extends State<NewReceiptScreen> {
                             width: 46,
                             height: 46,
                             decoration: BoxDecoration(
-                              color: Colors.white.withOpacity(0.16),
+                              color: Colors.white.withValues(alpha: 0.16),
                               borderRadius: BorderRadius.circular(14),
                             ),
                             child: const Icon(
@@ -559,7 +559,7 @@ class _NewReceiptScreenState extends State<NewReceiptScreen> {
                                 Text(
                                   'Busca articulos disponibles para agregarlos al resguardo.',
                                   style: TextStyle(
-                                    color: Colors.white.withOpacity(0.88),
+                                    color: Colors.white.withValues(alpha: 0.88),
                                     fontSize: 12,
                                   ),
                                 ),
@@ -588,7 +588,7 @@ class _NewReceiptScreenState extends State<NewReceiptScreen> {
                                         : Colors.grey[100],
                                 borderRadius: BorderRadius.circular(14),
                                 border: Border.all(
-                                  color: AppColors.primaryBlue.withOpacity(0.08),
+                                  color: AppColors.primaryBlue.withValues(alpha: 0.08),
                                 ),
                               ),
                               child: Row(
@@ -641,7 +641,7 @@ class _NewReceiptScreenState extends State<NewReceiptScreen> {
                                         : Colors.grey[50],
                                 borderRadius: BorderRadius.circular(18),
                                 border: Border.all(
-                                  color: AppColors.primaryBlue.withOpacity(0.08),
+                                  color: AppColors.primaryBlue.withValues(alpha: 0.08),
                                 ),
                               ),
                               child: LayoutBuilder(
@@ -749,7 +749,7 @@ class _NewReceiptScreenState extends State<NewReceiptScreen> {
                                 color: Theme.of(context).cardColor,
                                 borderRadius: BorderRadius.circular(18),
                                 border: Border.all(
-                                  color: AppColors.primaryBlue.withOpacity(0.08),
+                                  color: AppColors.primaryBlue.withValues(alpha: 0.08),
                                 ),
                               ),
                               child: Column(
@@ -884,7 +884,7 @@ class _NewReceiptScreenState extends State<NewReceiptScreen> {
               borderRadius: BorderRadius.circular(24),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withOpacity(
+                  color: Colors.black.withValues(alpha: 
                     Theme.of(context).brightness == Brightness.dark ? 0.24 : 0.12,
                   ),
                   blurRadius: 18,
@@ -1071,13 +1071,13 @@ class _NewReceiptScreenState extends State<NewReceiptScreen> {
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
                     color: Theme.of(context).brightness == Brightness.dark
-                        ? AppColors.primaryBlue.withOpacity(0.14)
-                        : AppColors.primaryBlue.withOpacity(0.06),
+                        ? AppColors.primaryBlue.withValues(alpha: 0.14)
+                        : AppColors.primaryBlue.withValues(alpha: 0.06),
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(
                       color: Theme.of(context).brightness == Brightness.dark
-                          ? AppColors.primaryBlue.withOpacity(0.24)
-                          : AppColors.primaryBlue.withOpacity(0.12),
+                          ? AppColors.primaryBlue.withValues(alpha: 0.24)
+                          : AppColors.primaryBlue.withValues(alpha: 0.12),
                     ),
                   ),
                   child: Row(
@@ -1087,7 +1087,7 @@ class _NewReceiptScreenState extends State<NewReceiptScreen> {
                         width: 38,
                         height: 38,
                         decoration: BoxDecoration(
-                          color: AppColors.primaryBlue.withOpacity(0.12),
+                          color: AppColors.primaryBlue.withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: const Icon(
@@ -1146,7 +1146,7 @@ class _NewReceiptScreenState extends State<NewReceiptScreen> {
                             style: OutlinedButton.styleFrom(
                               padding: const EdgeInsets.symmetric(vertical: 16),
                               side: BorderSide(
-                                color: AppColors.primaryBlue.withOpacity(0.22),
+                                color: AppColors.primaryBlue.withValues(alpha: 0.22),
                               ),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(14),
@@ -1377,7 +1377,7 @@ class _SignatureCaptureCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: isDark ? const Color(0xFF121A27) : Colors.grey[50],
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: accent.withOpacity(0.28)),
+          border: Border.all(color: accent.withValues(alpha: 0.28)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1388,7 +1388,7 @@ class _SignatureCaptureCard extends StatelessWidget {
                   width: 40,
                   height: 40,
                   decoration: BoxDecoration(
-                    color: accent.withOpacity(0.12),
+                    color: accent.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Icon(Icons.draw_outlined, color: accent),
@@ -1459,8 +1459,8 @@ class _SectionTitle extends StatelessWidget {
           height: 42,
           decoration: BoxDecoration(
             color: isDark
-                ? AppColors.primaryBlue.withOpacity(0.18)
-                : AppColors.primaryBlue.withOpacity(0.1),
+                ? AppColors.primaryBlue.withValues(alpha: 0.18)
+                : AppColors.primaryBlue.withValues(alpha: 0.1),
             borderRadius: BorderRadius.circular(14),
           ),
           child: Icon(
@@ -1516,13 +1516,13 @@ class _HeaderBadge extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
         color: isDark
-            ? AppColors.primaryBlue.withOpacity(0.18)
-            : AppColors.primaryBlue.withOpacity(0.08),
+            ? AppColors.primaryBlue.withValues(alpha: 0.18)
+            : AppColors.primaryBlue.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(999),
         border: Border.all(
           color: isDark
-              ? AppColors.primaryBlue.withOpacity(0.24)
-              : AppColors.primaryBlue.withOpacity(0.12),
+              ? AppColors.primaryBlue.withValues(alpha: 0.24)
+              : AppColors.primaryBlue.withValues(alpha: 0.12),
         ),
       ),
       child: Row(
@@ -1711,7 +1711,7 @@ class _ReceiptDetailCard extends StatelessWidget {
         color: isDark ? const Color(0xFF111826) : Colors.grey[50],
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: AppColors.primaryBlue.withOpacity(0.08),
+          color: AppColors.primaryBlue.withValues(alpha: 0.08),
         ),
       ),
       child: Column(
@@ -1749,7 +1749,7 @@ class _ReceiptDetailCard extends StatelessWidget {
                   vertical: 6,
                 ),
                 decoration: BoxDecoration(
-                  color: AppColors.success.withOpacity(0.12),
+                  color: AppColors.success.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
@@ -1832,7 +1832,7 @@ class _ArticleSearchResultCard extends StatelessWidget {
         color: isDark ? const Color(0xFF111826) : Colors.grey[50],
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: AppColors.primaryBlue.withOpacity(0.08),
+          color: AppColors.primaryBlue.withValues(alpha: 0.08),
         ),
       ),
       child: Column(
@@ -1908,7 +1908,7 @@ class _MetaPill extends StatelessWidget {
         color: isDark ? const Color(0xFF171C24) : Colors.white,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: AppColors.primaryBlue.withOpacity(0.08),
+          color: AppColors.primaryBlue.withValues(alpha: 0.08),
         ),
       ),
       child: RichText(

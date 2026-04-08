@@ -311,7 +311,7 @@ class _ReceiptCardState extends State<_ReceiptCard> {
               borderRadius: BorderRadius.circular(24),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withOpacity(0.18),
+                  color: Colors.black.withValues(alpha: 0.18),
                   blurRadius: 28,
                   offset: const Offset(0, 18),
                 ),
@@ -331,7 +331,7 @@ class _ReceiptCardState extends State<_ReceiptCard> {
                       end: Alignment.bottomRight,
                       colors: [
                         AppColors.primaryBlue,
-                        AppColors.secondaryBlue.withOpacity(0.92),
+                        AppColors.secondaryBlue.withValues(alpha: 0.92),
                       ],
                     ),
                   ),
@@ -341,7 +341,7 @@ class _ReceiptCardState extends State<_ReceiptCard> {
                         width: 46,
                         height: 46,
                         decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.16),
+                          color: Colors.white.withValues(alpha: 0.16),
                           borderRadius: BorderRadius.circular(14),
                         ),
                         child: const Icon(Icons.edit_note_rounded, color: Colors.white),
@@ -363,7 +363,7 @@ class _ReceiptCardState extends State<_ReceiptCard> {
                             Text(
                               'Actualiza la informacion administrativa y general del resguardo.',
                               style: TextStyle(
-                                color: Colors.white.withOpacity(0.88),
+                                color: Colors.white.withValues(alpha: 0.88),
                                 fontSize: 12,
                               ),
                             ),
@@ -522,7 +522,7 @@ class _ReceiptCardState extends State<_ReceiptCard> {
                   Theme.of(dialogContext).cardColor,
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withOpacity(0.18),
+                  color: Colors.black.withValues(alpha: 0.18),
                   blurRadius: 28,
                   offset: const Offset(0, 18),
                 ),
@@ -540,7 +540,7 @@ class _ReceiptCardState extends State<_ReceiptCard> {
                     gradient: LinearGradient(
                       colors: [
                         AppColors.primaryBlue,
-                        AppColors.primaryBlue.withOpacity(0.78),
+                        AppColors.primaryBlue.withValues(alpha: 0.78),
                       ],
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
@@ -553,7 +553,7 @@ class _ReceiptCardState extends State<_ReceiptCard> {
                         width: 44,
                         height: 44,
                         decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.16),
+                          color: Colors.white.withValues(alpha: 0.16),
                           borderRadius: BorderRadius.circular(14),
                         ),
                         child: const Icon(
@@ -579,7 +579,7 @@ class _ReceiptCardState extends State<_ReceiptCard> {
                               widget.receipt['user'],
                               style: TextStyle(
                                 fontSize: 12,
-                                color: Colors.white.withOpacity(0.88),
+                                color: Colors.white.withValues(alpha: 0.88),
                               ),
                             ),
                             const SizedBox(height: 10),
@@ -703,19 +703,19 @@ class _ReceiptCardState extends State<_ReceiptCard> {
 
   Widget _buildStatusChip(String status, {bool isLight = false}) {
     final normalizedStatus = status.toLowerCase();
-    Color backgroundColor = AppColors.warning.withOpacity(0.2);
+    Color backgroundColor = AppColors.warning.withValues(alpha: 0.2);
     Color textColor = AppColors.warning;
 
     if (normalizedStatus == 'activo') {
-      backgroundColor = AppColors.success.withOpacity(0.2);
+      backgroundColor = AppColors.success.withValues(alpha: 0.2);
       textColor = AppColors.success;
     } else if (normalizedStatus == 'devuelto') {
-      backgroundColor = AppColors.primaryBlue.withOpacity(0.15);
+      backgroundColor = AppColors.primaryBlue.withValues(alpha: 0.15);
       textColor = AppColors.primaryBlue;
     }
 
     if (isLight) {
-      backgroundColor = Colors.white.withOpacity(0.18);
+      backgroundColor = Colors.white.withValues(alpha: 0.18);
       textColor = Colors.white;
     }
 
@@ -746,7 +746,7 @@ class _ReceiptCardState extends State<_ReceiptCard> {
         color: Theme.of(context).cardColor,
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(isDark ? 0.24 : 0.1),
+            color: Colors.black.withValues(alpha: isDark ? 0.24 : 0.1),
             blurRadius: 12,
             offset: const Offset(0, 4),
           ),
@@ -761,7 +761,7 @@ class _ReceiptCardState extends State<_ReceiptCard> {
               height: 50,
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(14),
-                color: AppColors.primaryBlue.withOpacity(0.12),
+                color: AppColors.primaryBlue.withValues(alpha: 0.12),
               ),
               child: const Icon(
                 Icons.assignment_turned_in_outlined,
@@ -891,10 +891,10 @@ class _HeaderBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: AppColors.primaryBlue.withOpacity(0.08),
+        color: AppColors.primaryBlue.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(999),
         border: Border.all(
-          color: AppColors.primaryBlue.withOpacity(0.12),
+          color: AppColors.primaryBlue.withValues(alpha: 0.12),
         ),
       ),
       child: Row(
@@ -937,7 +937,7 @@ class _DetailSection extends StatelessWidget {
         color: isDark ? const Color(0xFF111826) : Colors.grey[50],
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: AppColors.primaryBlue.withOpacity(0.08),
+          color: AppColors.primaryBlue.withValues(alpha: 0.08),
         ),
       ),
       child: Column(

@@ -111,11 +111,11 @@ class _NewUserScreenState extends State<NewUserScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final surfaceColor = Theme.of(context).cardColor;
     final infoBackground = isDark
-        ? AppColors.primaryBlue.withOpacity(0.14)
-        : AppColors.primaryBlue.withOpacity(0.06);
+        ? AppColors.primaryBlue.withValues(alpha: 0.14)
+        : AppColors.primaryBlue.withValues(alpha: 0.06);
     final infoBorder = isDark
-        ? AppColors.primaryBlue.withOpacity(0.24)
-        : AppColors.primaryBlue.withOpacity(0.12);
+        ? AppColors.primaryBlue.withValues(alpha: 0.24)
+        : AppColors.primaryBlue.withValues(alpha: 0.12);
 
     return Container(
       width: double.infinity,
@@ -125,7 +125,7 @@ class _NewUserScreenState extends State<NewUserScreen> {
         borderRadius: BorderRadius.circular(24),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(isDark ? 0.24 : 0.12),
+            color: Colors.black.withValues(alpha: isDark ? 0.24 : 0.12),
             blurRadius: 18,
             offset: const Offset(0, 8),
           ),
@@ -211,7 +211,7 @@ class _NewUserScreenState extends State<NewUserScreen> {
                   width: 38,
                   height: 38,
                   decoration: BoxDecoration(
-                    color: AppColors.primaryBlue.withOpacity(0.12),
+                    color: AppColors.primaryBlue.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: const Icon(
@@ -243,7 +243,7 @@ class _NewUserScreenState extends State<NewUserScreen> {
                   style: OutlinedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 16),
                     side: BorderSide(
-                      color: AppColors.primaryBlue.withOpacity(0.22),
+                      color: AppColors.primaryBlue.withValues(alpha: 0.22),
                     ),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),
@@ -294,8 +294,8 @@ class _SectionTitle extends StatelessWidget {
           height: 42,
           decoration: BoxDecoration(
             color: isDark
-                ? AppColors.primaryBlue.withOpacity(0.18)
-                : AppColors.primaryBlue.withOpacity(0.1),
+                ? AppColors.primaryBlue.withValues(alpha: 0.18)
+                : AppColors.primaryBlue.withValues(alpha: 0.1),
             borderRadius: BorderRadius.circular(14),
           ),
           child: Icon(
@@ -351,13 +351,13 @@ class _HeaderBadge extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
         color: isDark
-            ? AppColors.primaryBlue.withOpacity(0.18)
-            : AppColors.primaryBlue.withOpacity(0.08),
+            ? AppColors.primaryBlue.withValues(alpha: 0.18)
+            : AppColors.primaryBlue.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(999),
         border: Border.all(
           color: isDark
-              ? AppColors.primaryBlue.withOpacity(0.24)
-              : AppColors.primaryBlue.withOpacity(0.12),
+              ? AppColors.primaryBlue.withValues(alpha: 0.24)
+              : AppColors.primaryBlue.withValues(alpha: 0.12),
         ),
       ),
       child: Row(

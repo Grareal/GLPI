@@ -109,8 +109,8 @@ class _SplashScreenState extends State<SplashScreen>
                   child: _GlowOrb(
                     size: 240,
                     colors: [
-                      Colors.white.withOpacity(0.16),
-                      AppColors.secondaryBlue.withOpacity(0.05),
+                      Colors.white.withValues(alpha: 0.16),
+                      AppColors.secondaryBlue.withValues(alpha: 0.05),
                     ],
                   ),
                 ),
@@ -120,7 +120,7 @@ class _SplashScreenState extends State<SplashScreen>
                   child: _GlowOrb(
                     size: 290,
                     colors: [
-                      AppColors.accentOrange.withOpacity(0.18),
+                      AppColors.accentOrange.withValues(alpha: 0.18),
                       Colors.transparent,
                     ],
                   ),
@@ -150,26 +150,26 @@ class _SplashScreenState extends State<SplashScreen>
                                 begin: Alignment.topLeft,
                                 end: Alignment.bottomRight,
                                 colors: [
-                                  Colors.white.withOpacity(0.94),
-                                  Colors.white.withOpacity(0.74),
+                                  Colors.white.withValues(alpha: 0.94),
+                                  Colors.white.withValues(alpha: 0.74),
                                 ],
                               ),
                               boxShadow: [
                                 BoxShadow(
                                   color: Colors.white
-                                      .withOpacity(0.16 * _logoGlow.value),
+                                      .withValues(alpha: 0.16 * _logoGlow.value),
                                   blurRadius: 34,
                                   spreadRadius: 6,
                                 ),
                                 BoxShadow(
                                   color: AppColors.secondaryBlue
-                                      .withOpacity(0.44 * _logoGlow.value),
+                                      .withValues(alpha: 0.44 * _logoGlow.value),
                                   blurRadius: 48,
                                   offset: const Offset(0, 18),
                                 ),
                               ],
                               border: Border.all(
-                                color: Colors.white.withOpacity(0.24),
+                                color: Colors.white.withValues(alpha: 0.24),
                               ),
                             ),
                             child: Stack(
@@ -180,7 +180,7 @@ class _SplashScreenState extends State<SplashScreen>
                                   height: 88,
                                   decoration: BoxDecoration(
                                     borderRadius: BorderRadius.circular(24),
-                                    color: AppColors.primaryBlue.withOpacity(
+                                    color: AppColors.primaryBlue.withValues(alpha: 
                                       0.08,
                                     ),
                                   ),
@@ -218,16 +218,16 @@ class _SplashScreenState extends State<SplashScreen>
                                   ),
                                   decoration: BoxDecoration(
                                     borderRadius: BorderRadius.circular(999),
-                                    color: Colors.white.withOpacity(0.12),
+                                    color: Colors.white.withValues(alpha: 0.12),
                                     border: Border.all(
-                                      color: Colors.white.withOpacity(0.16),
+                                      color: Colors.white.withValues(alpha: 0.16),
                                     ),
                                   ),
                                   child: Text(
                                     'Resguardos, usuarios e inventario en un solo lugar',
                                     textAlign: TextAlign.center,
                                     style: theme.textTheme.bodyMedium?.copyWith(
-                                      color: Colors.white.withOpacity(0.86),
+                                      color: Colors.white.withValues(alpha: 0.86),
                                       height: 1.4,
                                     ),
                                   ),
@@ -245,9 +245,9 @@ class _SplashScreenState extends State<SplashScreen>
                               padding: const EdgeInsets.all(18),
                               decoration: BoxDecoration(
                                 borderRadius: BorderRadius.circular(22),
-                                color: Colors.white.withOpacity(0.1),
+                                color: Colors.white.withValues(alpha: 0.1),
                                 border: Border.all(
-                                  color: Colors.white.withOpacity(0.12),
+                                  color: Colors.white.withValues(alpha: 0.12),
                                 ),
                               ),
                               child: Row(
@@ -283,7 +283,7 @@ class _SplashScreenState extends State<SplashScreen>
                                   child: LinearProgressIndicator(
                                     minHeight: 6,
                                     backgroundColor:
-                                        Colors.white.withOpacity(0.16),
+                                        Colors.white.withValues(alpha: 0.16),
                                     valueColor: const AlwaysStoppedAnimation(
                                       AppColors.accentOrange,
                                     ),
@@ -294,7 +294,7 @@ class _SplashScreenState extends State<SplashScreen>
                               Text(
                                 'Preparando entorno...',
                                 style: theme.textTheme.bodyMedium?.copyWith(
-                                  color: Colors.white.withOpacity(0.78),
+                                  color: Colors.white.withValues(alpha: 0.78),
                                   letterSpacing: 0.4,
                                 ),
                               ),
@@ -335,7 +335,7 @@ class _MiniStat extends StatelessWidget {
           Text(
             label,
             style: TextStyle(
-              color: Colors.white.withOpacity(0.86),
+              color: Colors.white.withValues(alpha: 0.86),
               fontSize: 12,
               fontWeight: FontWeight.w600,
             ),
@@ -352,7 +352,7 @@ class _DividerLine extends StatelessWidget {
     return Container(
       width: 1,
       height: 40,
-      color: Colors.white.withOpacity(0.14),
+      color: Colors.white.withValues(alpha: 0.14),
       margin: const EdgeInsets.symmetric(horizontal: 6),
     );
   }
@@ -390,7 +390,7 @@ class _WavePainter extends CustomPainter {
     final paint = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.2
-      ..color = Colors.white.withOpacity(0.08);
+      ..color = Colors.white.withValues(alpha: 0.08);
 
     for (int i = 0; i < 4; i++) {
       final path = Path();

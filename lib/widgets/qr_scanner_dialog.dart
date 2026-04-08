@@ -77,7 +77,7 @@ class _QrScannerDialogState extends State<_QrScannerDialog> {
             borderRadius: BorderRadius.circular(24),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withOpacity(0.22),
+                color: Colors.black.withValues(alpha: 0.22),
                 blurRadius: 30,
                 offset: const Offset(0, 16),
               ),
@@ -97,7 +97,7 @@ class _QrScannerDialogState extends State<_QrScannerDialog> {
                     end: Alignment.bottomRight,
                     colors: [
                       AppColors.primaryBlue,
-                      AppColors.secondaryBlue.withOpacity(0.92),
+                      AppColors.secondaryBlue.withValues(alpha: 0.92),
                     ],
                   ),
                 ),
@@ -107,7 +107,7 @@ class _QrScannerDialogState extends State<_QrScannerDialog> {
                       width: 46,
                       height: 46,
                       decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.16),
+                        color: Colors.white.withValues(alpha: 0.16),
                         borderRadius: BorderRadius.circular(14),
                       ),
                       child: const Icon(
@@ -132,7 +132,7 @@ class _QrScannerDialogState extends State<_QrScannerDialog> {
                           Text(
                             widget.subtitle,
                             style: TextStyle(
-                              color: Colors.white.withOpacity(0.88),
+                              color: Colors.white.withValues(alpha: 0.88),
                               fontSize: 12,
                             ),
                           ),
@@ -160,7 +160,7 @@ class _QrScannerDialogState extends State<_QrScannerDialog> {
                               : Colors.grey[50],
                           borderRadius: BorderRadius.circular(18),
                           border: Border.all(
-                            color: AppColors.primaryBlue.withOpacity(0.10),
+                            color: AppColors.primaryBlue.withValues(alpha: 0.10),
                           ),
                         ),
                         child: Row(
@@ -201,7 +201,7 @@ class _QrScannerDialogState extends State<_QrScannerDialog> {
                               Container(
                                 decoration: BoxDecoration(
                                   border: Border.all(
-                                    color: Colors.white.withOpacity(0.8),
+                                    color: Colors.white.withValues(alpha: 0.8),
                                     width: 2,
                                   ),
                                   borderRadius: BorderRadius.circular(22),

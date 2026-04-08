@@ -209,7 +209,7 @@ class _UsersScreenState extends State<UsersScreen> {
                     child: Text(
                       'No se encontraron usuarios',
                       style: TextStyle(
-                        color: Colors.white.withOpacity(0.7),
+                        color: Colors.white.withValues(alpha: 0.7),
                         fontSize: 16,
                       ),
                     ),
@@ -277,7 +277,7 @@ class _UserCardState extends State<_UserCard> {
                   Theme.of(dialogContext).cardColor,
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withOpacity(0.18),
+                  color: Colors.black.withValues(alpha: 0.18),
                   blurRadius: 28,
                   offset: const Offset(0, 18),
                 ),
@@ -295,7 +295,7 @@ class _UserCardState extends State<_UserCard> {
                     gradient: LinearGradient(
                       colors: [
                         AppColors.primaryBlue,
-                        AppColors.primaryBlue.withOpacity(0.78),
+                        AppColors.primaryBlue.withValues(alpha: 0.78),
                       ],
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
@@ -308,7 +308,7 @@ class _UserCardState extends State<_UserCard> {
                         width: 44,
                         height: 44,
                         decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.16),
+                          color: Colors.white.withValues(alpha: 0.16),
                           borderRadius: BorderRadius.circular(14),
                         ),
                         child: const Icon(
@@ -335,7 +335,7 @@ class _UserCardState extends State<_UserCard> {
                               receipt['descripcion']?.toString() ?? '',
                               style: TextStyle(
                                 fontSize: 12,
-                                color: Colors.white.withOpacity(0.88),
+                                color: Colors.white.withValues(alpha: 0.88),
                               ),
                             ),
                             const SizedBox(height: 10),
@@ -452,7 +452,7 @@ class _UserCardState extends State<_UserCard> {
                           style: OutlinedButton.styleFrom(
                             padding: const EdgeInsets.symmetric(vertical: 14),
                             side: BorderSide(
-                              color: AppColors.primaryBlue.withOpacity(0.35),
+                              color: AppColors.primaryBlue.withValues(alpha: 0.35),
                             ),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(14),
@@ -530,7 +530,7 @@ class _UserCardState extends State<_UserCard> {
                   Theme.of(dialogContext).cardColor,
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withOpacity(0.18),
+                  color: Colors.black.withValues(alpha: 0.18),
                   blurRadius: 28,
                   offset: const Offset(0, 18),
                 ),
@@ -548,7 +548,7 @@ class _UserCardState extends State<_UserCard> {
                     gradient: LinearGradient(
                       colors: [
                         AppColors.primaryBlue,
-                        AppColors.secondaryBlue.withOpacity(0.92),
+                        AppColors.secondaryBlue.withValues(alpha: 0.92),
                       ],
                     ),
                   ),
@@ -558,7 +558,7 @@ class _UserCardState extends State<_UserCard> {
                         width: 46,
                         height: 46,
                         decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.16),
+                          color: Colors.white.withValues(alpha: 0.16),
                           borderRadius: BorderRadius.circular(14),
                         ),
                         child: const Icon(Icons.edit_note_rounded, color: Colors.white),
@@ -580,7 +580,7 @@ class _UserCardState extends State<_UserCard> {
                             Text(
                               'Actualiza la informacion del articulo y del resguardo asignado.',
                               style: TextStyle(
-                                color: Colors.white.withOpacity(0.88),
+                                color: Colors.white.withValues(alpha: 0.88),
                                 fontSize: 12,
                               ),
                             ),
@@ -701,19 +701,19 @@ class _UserCardState extends State<_UserCard> {
 
   Widget _buildStatusChip(String status, {bool isLight = false}) {
     final normalizedStatus = status.toLowerCase();
-    Color backgroundColor = AppColors.warning.withOpacity(0.2);
+    Color backgroundColor = AppColors.warning.withValues(alpha: 0.2);
     Color textColor = AppColors.warning;
 
     if (normalizedStatus == 'activo') {
-      backgroundColor = AppColors.success.withOpacity(0.2);
+      backgroundColor = AppColors.success.withValues(alpha: 0.2);
       textColor = AppColors.success;
     } else if (normalizedStatus == 'devuelto') {
-      backgroundColor = AppColors.primaryBlue.withOpacity(0.15);
+      backgroundColor = AppColors.primaryBlue.withValues(alpha: 0.15);
       textColor = AppColors.primaryBlue;
     }
 
     if (isLight) {
-      backgroundColor = Colors.white.withOpacity(0.18);
+      backgroundColor = Colors.white.withValues(alpha: 0.18);
       textColor = Colors.white;
     }
 
@@ -744,7 +744,7 @@ class _UserCardState extends State<_UserCard> {
         color: Theme.of(context).cardColor,
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(isDark ? 0.24 : 0.1),
+            color: Colors.black.withValues(alpha: isDark ? 0.24 : 0.1),
             blurRadius: 12,
             offset: const Offset(0, 4),
           ),
@@ -759,7 +759,7 @@ class _UserCardState extends State<_UserCard> {
               height: 50,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: AppColors.primaryBlue.withOpacity(0.2),
+                color: AppColors.primaryBlue.withValues(alpha: 0.2),
               ),
               child: const Icon(
                 Icons.person,
@@ -838,7 +838,7 @@ class _UserCardState extends State<_UserCard> {
                               ? const Color(0xFF111826)
                               : Colors.grey[100],
                           border: Border.all(
-                            color: AppColors.primaryBlue.withOpacity(0.08),
+                            color: AppColors.primaryBlue.withValues(alpha: 0.08),
                           ),
                         ),
                         child: Column(
@@ -942,7 +942,7 @@ class _DetailSection extends StatelessWidget {
         color: isDark ? const Color(0xFF111826) : Colors.grey[50],
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: AppColors.primaryBlue.withOpacity(0.08),
+          color: AppColors.primaryBlue.withValues(alpha: 0.08),
         ),
       ),
       child: Column(
