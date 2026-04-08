@@ -607,7 +607,6 @@ class _NewReceiptScreenState extends State<NewReceiptScreen> {
                                         textAlign: TextAlign.center,
                                         style: TextStyle(
                                           fontWeight: FontWeight.bold,
-                                          color: AppColors.mediumText,
                                         ),
                                       ),
                                     ),
@@ -1858,7 +1857,7 @@ class _ArticleSearchResultCard extends StatelessWidget {
                       '$marca · Modelo $modelo',
                       style: TextStyle(
                         fontSize: 12,
-                        color: Colors.grey[700],
+                        color: Theme.of(context).textTheme.bodySmall?.color,
                       ),
                     ),
                   ],

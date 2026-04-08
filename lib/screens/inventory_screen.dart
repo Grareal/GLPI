@@ -1309,9 +1309,9 @@ class _InventoryCardState extends State<_InventoryCard> {
               padding: const EdgeInsets.only(top: 4),
               child: Text(
                 '${item['category']} · ${item['brand']}',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
-                  color: AppColors.mediumText,
+                  color: Theme.of(context).textTheme.bodySmall?.color,
                 ),
               ),
             ),

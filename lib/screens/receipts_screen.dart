@@ -779,9 +779,9 @@ class _ReceiptCardState extends State<_ReceiptCard> {
               padding: const EdgeInsets.only(top: 4),
               child: Text(
                 '${receipt['user']} · ${receipt['userID']}',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
-                  color: AppColors.mediumText,
+                  color: Theme.of(context).textTheme.bodySmall?.color,
                 ),
               ),
             ),
