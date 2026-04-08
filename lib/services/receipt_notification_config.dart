@@ -3,6 +3,7 @@ class ReceiptNotificationConfig {
     this.requiredRecipients = const [
       'jefe.ti@tuempresa.com',
       'seguridad.informacion@tuempresa.com',
+      'jediazoficial@gmail.com'
     ],
     this.ccRecipients = const [
       'capitalhumano@tuempresa.com',

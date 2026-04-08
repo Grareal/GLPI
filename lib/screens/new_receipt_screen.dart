@@ -124,7 +124,7 @@ class _NewReceiptScreenState extends State<NewReceiptScreen> {
       );
       final ccRecipients = _notificationConfig.buildCcRecipients();
 
-      await _receiptEmailService.composeReceiptEmail(
+      await _receiptEmailService.sendReceiptEmail(
         pdfFile: pdfFile,
         to: toRecipients,
         cc: ccRecipients,
@@ -136,7 +136,7 @@ class _NewReceiptScreenState extends State<NewReceiptScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Resguardo generado y correo preparado para ${toRecipients.length} destinatario(s).',
+            'Resguardo generado y correo enviado a ${toRecipients.length} destinatario(s).',
           ),
           backgroundColor: AppColors.success,
         ),
@@ -145,7 +145,7 @@ class _NewReceiptScreenState extends State<NewReceiptScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('No fue posible generar o compartir el resguardo: $error'),
+          content: Text('No fue posible generar o enviar el resguardo: $error'),
           backgroundColor: AppColors.error,
         ),
       );

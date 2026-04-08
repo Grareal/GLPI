@@ -1,24 +1,67 @@
 import 'dart:io';
 
-import 'package:flutter_email_sender/flutter_email_sender.dart';
+import 'package:mailer/mailer.dart';
+import 'package:mailer/smtp_server.dart';
+
+import 'office_smtp_config.dart';
 
 class ReceiptEmailService {
-  Future<void> composeReceiptEmail({
+  ReceiptEmailService({
+    OfficeSmtpConfig smtpConfig = const OfficeSmtpConfig(),
+  }) : _smtpConfig = smtpConfig;
+
+  final OfficeSmtpConfig _smtpConfig;
+
+  Future<void> sendReceiptEmail({
     required File pdfFile,
     required List<String> to,
     required List<String> cc,
     required String subject,
     required String body,
   }) async {
-    final email = Email(
-      subject: subject,
-      body: body,
-      recipients: to,
-      cc: cc,
-      attachmentPaths: [pdfFile.path],
-      isHTML: false,
+    if (!_smtpConfig.isConfigured) {
+      throw StateError(
+        'Configura tu cuenta en office_smtp_config.dart antes de enviar correos.',
+      );
+    }
+
+    if (to.isEmpty) {
+      throw StateError('No hay destinatarios configurados para el resguardo.');
+    }
+
+    final smtpServer = SmtpServer(
+      _smtpConfig.host,
+      port: _smtpConfig.port,
+      username: _smtpConfig.username,
+      password: _smtpConfig.password,
+      ssl: false,
+      allowInsecure: _smtpConfig.ignoreBadCertificate,
+      ignoreBadCertificate: _smtpConfig.ignoreBadCertificate,
     );
 
-    await FlutterEmailSender.send(email);
+    final message = Message()
+      ..from = Address(_smtpConfig.username, _smtpConfig.senderName)
+      ..recipients.addAll(to)
+      ..ccRecipients.addAll(cc)
+      ..subject = subject
+      ..text = body
+      ..attachments = [FileAttachment(pdfFile)];
+
+    if (_smtpConfig.useStartTls) {
+      await send(message, smtpServer);
+      return;
+    }
+
+    final smtpWithoutTls = SmtpServer(
+      _smtpConfig.host,
+      port: _smtpConfig.port,
+      username: _smtpConfig.username,
+      password: _smtpConfig.password,
+      ssl: true,
+      allowInsecure: _smtpConfig.ignoreBadCertificate,
+      ignoreBadCertificate: _smtpConfig.ignoreBadCertificate,
+    );
+
+    await send(message, smtpWithoutTls);
   }
 }

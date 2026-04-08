@@ -1,4 +1,5 @@
 export 'auth_service.dart';
+export 'office_smtp_config.dart';
 export 'receipt_email_service.dart';
 export 'receipt_notification_config.dart';
 export 'receipt_pdf_service.dart';
