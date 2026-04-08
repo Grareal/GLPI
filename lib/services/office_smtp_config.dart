@@ -1,6 +1,6 @@
 class OfficeSmtpConfig {
   const OfficeSmtpConfig({
-    this.host = 'smtp.office365.com',
+    this.host = 'smtp-mail.outlook.com',
     this.port = 587,
     this.username = 'correos.resguardos@outlook.com',
     this.password = 'Pr3st4m0T1.2025',

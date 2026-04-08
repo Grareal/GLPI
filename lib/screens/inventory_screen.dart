@@ -12,6 +12,8 @@ class InventoryScreen extends StatefulWidget {
 
 class _InventoryScreenState extends State<InventoryScreen> {
   late TextEditingController _searchController;
+  String _selectedTipo = 'Todos';
+  String _selectedEstatus = 'Todos';
 
   final List<Map<String, dynamic>> items = [
     {
@@ -87,17 +89,52 @@ class _InventoryScreenState extends State<InventoryScreen> {
     super.dispose();
   }
 
+  static const Map<String, List<String>> _tipoKeywords = {
+    'Monitor': ['monitor'],
+    'Teclado': ['teclado', 'keyboard'],
+    'Mouse': ['mouse', 'raton'],
+    'CPU': ['cpu', 'torre', 'desktop', 'computadora', 'pc'],
+    'Laptop': ['laptop', 'notebook', 'portatil'],
+    'Impresora': ['impresora', 'printer', 'multifuncional'],
+    'Escaner': ['escaner', 'scanner'],
+    'Tablet': ['tablet', 'ipad'],
+    'Servidor': ['servidor', 'server'],
+    'Switch': ['switch', 'hub', 'red'],
+    'UPS': ['ups', 'nobreak'],
+    'Proyector': ['proyector', 'projector'],
+    'Telefono': ['telefono', 'phone', 'celular'],
+    'Disco': ['disco', 'ssd', 'hdd', 'almacenamiento'],
+  };
+
   void _filterItems() {
     final query = _searchController.text.toLowerCase().trim();
     setState(() {
       filteredItems = items.where((item) {
-        final matchesName = item['name'].toString().toLowerCase().contains(query);
-        final matchesCategory = item['category']
-            .toString()
-            .toLowerCase()
-            .contains(query);
-        final matchesSerial = item['serial'].toString().toLowerCase().contains(query);
-        return query.isEmpty || matchesName || matchesCategory || matchesSerial;
+        final name = item['name'].toString().toLowerCase();
+        final category = item['category'].toString().toLowerCase();
+        final serial = item['serial'].toString().toLowerCase();
+        final internal = item['internal']?.toString().toLowerCase() ?? '';
+        final brand = item['brand']?.toString().toLowerCase() ?? '';
+        final model = item['model']?.toString().toLowerCase() ?? '';
+
+        final matchesQuery = query.isEmpty ||
+            name.contains(query) ||
+            category.contains(query) ||
+            serial.contains(query) ||
+            internal.contains(query) ||
+            brand.contains(query) ||
+            model.contains(query);
+
+        final matchesTipo = _selectedTipo == 'Todos' ||
+            (_tipoKeywords[_selectedTipo] ?? []).any(
+              (kw) => name.contains(kw) || category.contains(kw),
+            );
+
+        final matchesEstatus = _selectedEstatus == 'Todos' ||
+            item['status'].toString().toLowerCase() ==
+                _selectedEstatus.toLowerCase();
+
+        return matchesQuery && matchesTipo && matchesEstatus;
       }).toList();
     });
   }
@@ -159,6 +196,19 @@ class _InventoryScreenState extends State<InventoryScreen> {
     if (quantity <= 0) return 'Agotado';
     if (quantity == 1) return 'Bajo Stock';
     return 'En Stock';
+  }
+
+  Color _estatusChipColor(String estatus) {
+    switch (estatus.toLowerCase()) {
+      case 'en stock':
+        return AppColors.success;
+      case 'bajo stock':
+        return Colors.orange;
+      case 'agotado':
+        return AppColors.error;
+      default:
+        return AppColors.primaryBlue;
+    }
   }
 
   Future<void> _showEditItemModal(Map<String, dynamic> item) async {
@@ -496,16 +546,21 @@ class _InventoryScreenState extends State<InventoryScreen> {
   }
 
   Future<void> _showNewItemModal() async {
-    final nameController = TextEditingController();
-    final categoryController = TextEditingController();
-    final brandController = TextEditingController();
-    final modelController = TextEditingController();
-    final serialController = TextEditingController();
     final internalController = TextEditingController();
-    final quantityController = TextEditingController();
-    final locationController = TextEditingController();
+    final serialController = TextEditingController();
     final companyController = TextEditingController();
-    final notesController = TextEditingController();
+    final estatusController = TextEditingController();
+    final familiaController = TextEditingController();
+    final subfamiliaController = TextEditingController();
+    final usuarioAltaController = TextEditingController();
+    final usuarioBajaController = TextEditingController();
+    final fechaInicioController = TextEditingController();
+    final fechaFinalController = TextEditingController();
+    final noFacturaController = TextEditingController();
+    final folioResguardoController = TextEditingController();
+    final modelController = TextEditingController();
+    final descripcionController = TextEditingController();
+    bool sinFactura = false;
 
     final newItem = await showDialog<Map<String, dynamic>>(
       context: context,
@@ -597,9 +652,9 @@ class _InventoryScreenState extends State<InventoryScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         _InventorySectionTitle(
-                          title: 'Informacion general',
+                          title: 'Informacion del articulo',
                           subtitle:
-                              'Datos base del articulo y su identificacion dentro del sistema.',
+                              'Datos de identificacion, clasificacion y adquisicion.',
                           icon: Icons.inventory_2_outlined,
                         ),
                         const SizedBox(height: 18),
@@ -616,37 +671,10 @@ class _InventoryScreenState extends State<InventoryScreen> {
                                 SizedBox(
                                   width: width,
                                   child: CustomTextField(
-                                    label: 'Nombre del articulo',
-                                    hint: 'Ej. Laptop Dell Latitude',
-                                    controller: nameController,
-                                    prefixIcon: Icons.devices_other_outlined,
-                                  ),
-                                ),
-                                SizedBox(
-                                  width: width,
-                                  child: CustomTextField(
-                                    label: 'Categoria',
-                                    hint: 'Ej. Electronica',
-                                    controller: categoryController,
-                                    prefixIcon: Icons.category_outlined,
-                                  ),
-                                ),
-                                SizedBox(
-                                  width: width,
-                                  child: CustomTextField(
-                                    label: 'Marca',
-                                    hint: 'Ej. Dell',
-                                    controller: brandController,
-                                    prefixIcon: Icons.workspace_premium_outlined,
-                                  ),
-                                ),
-                                SizedBox(
-                                  width: width,
-                                  child: CustomTextField(
-                                    label: 'Modelo',
-                                    hint: 'Ej. 5440',
-                                    controller: modelController,
-                                    prefixIcon: Icons.tune_outlined,
+                                    label: 'No. Interno',
+                                    hint: 'Ej. INT-1001',
+                                    controller: internalController,
+                                    prefixIcon: Icons.badge_outlined,
                                   ),
                                 ),
                                 SizedBox(
@@ -668,58 +696,6 @@ class _InventoryScreenState extends State<InventoryScreen> {
                                 SizedBox(
                                   width: width,
                                   child: CustomTextField(
-                                    label: 'No. Interno',
-                                    hint: 'Ej. INT-1001',
-                                    controller: internalController,
-                                    prefixIcon: Icons.badge_outlined,
-                                  ),
-                                ),
-                              ],
-                            );
-                          },
-                        ),
-                        const SizedBox(height: 24),
-                        const Divider(height: 1),
-                        const SizedBox(height: 24),
-                        _InventorySectionTitle(
-                          title: 'Control de existencia',
-                          subtitle:
-                              'Ubicacion actual, cantidad disponible y empresa responsable.',
-                          icon: Icons.approval_outlined,
-                        ),
-                        const SizedBox(height: 18),
-                        LayoutBuilder(
-                          builder: (context, constraints) {
-                            final columns = constraints.maxWidth > 640 ? 2 : 1;
-                            final width = columns == 1
-                                ? constraints.maxWidth
-                                : (constraints.maxWidth - 18) / 2;
-                            return Wrap(
-                              spacing: 18,
-                              runSpacing: 16,
-                              children: [
-                                SizedBox(
-                                  width: width,
-                                  child: CustomTextField(
-                                    label: 'Cantidad',
-                                    hint: 'Ej. 5',
-                                    controller: quantityController,
-                                    prefixIcon: Icons.format_list_numbered,
-                                    keyboardType: TextInputType.number,
-                                  ),
-                                ),
-                                SizedBox(
-                                  width: width,
-                                  child: CustomTextField(
-                                    label: 'Ubicacion',
-                                    hint: 'Ej. Almacen Central',
-                                    controller: locationController,
-                                    prefixIcon: Icons.place_outlined,
-                                  ),
-                                ),
-                                SizedBox(
-                                  width: width,
-                                  child: CustomTextField(
                                     label: 'Empresa',
                                     hint: 'Ej. Empresa A',
                                     controller: companyController,
@@ -729,14 +705,153 @@ class _InventoryScreenState extends State<InventoryScreen> {
                                 SizedBox(
                                   width: width,
                                   child: CustomTextField(
-                                    label: 'Notas',
-                                    hint: 'Observaciones del articulo',
-                                    controller: notesController,
-                                    prefixIcon: Icons.sticky_note_2_outlined,
+                                    label: 'Estatus',
+                                    hint: 'Ej. Activo',
+                                    controller: estatusController,
+                                    prefixIcon: Icons.toggle_on_outlined,
+                                  ),
+                                ),
+                                SizedBox(
+                                  width: width,
+                                  child: CustomTextField(
+                                    label: 'Familia',
+                                    hint: 'Ej. Computo',
+                                    controller: familiaController,
+                                    prefixIcon: Icons.folder_outlined,
+                                  ),
+                                ),
+                                SizedBox(
+                                  width: width,
+                                  child: CustomTextField(
+                                    label: 'Sub Familia',
+                                    hint: 'Ej. Laptops',
+                                    controller: subfamiliaController,
+                                    prefixIcon: Icons.folder_open_outlined,
+                                  ),
+                                ),
+                                SizedBox(
+                                  width: width,
+                                  child: CustomTextField(
+                                    label: 'Usuario Alta',
+                                    hint: 'Ej. jperez',
+                                    controller: usuarioAltaController,
+                                    prefixIcon: Icons.person_add_outlined,
+                                  ),
+                                ),
+                                SizedBox(
+                                  width: width,
+                                  child: CustomTextField(
+                                    label: 'Usuario Baja',
+                                    hint: 'Ej. jlopez',
+                                    controller: usuarioBajaController,
+                                    prefixIcon: Icons.person_remove_outlined,
+                                  ),
+                                ),
+                                SizedBox(
+                                  width: width,
+                                  child: CustomTextField(
+                                    label: 'Fecha Inicio',
+                                    hint: 'DD/MM/AAAA',
+                                    controller: fechaInicioController,
+                                    prefixIcon: Icons.calendar_today_outlined,
+                                  ),
+                                ),
+                                SizedBox(
+                                  width: width,
+                                  child: CustomTextField(
+                                    label: 'Fecha Final',
+                                    hint: 'DD/MM/AAAA',
+                                    controller: fechaFinalController,
+                                    prefixIcon: Icons.event_outlined,
+                                  ),
+                                ),
+                                SizedBox(
+                                  width: width,
+                                  child: CustomTextField(
+                                    label: 'No. Factura',
+                                    hint: 'Ej. FAC-2024-001',
+                                    controller: noFacturaController,
+                                    prefixIcon: Icons.receipt_long_outlined,
+                                  ),
+                                ),
+                                SizedBox(
+                                  width: width,
+                                  child: CustomTextField(
+                                    label: 'Folio Resguardo',
+                                    hint: 'Ej. RES-0042',
+                                    controller: folioResguardoController,
+                                    prefixIcon: Icons.assignment_outlined,
+                                  ),
+                                ),
+                                SizedBox(
+                                  width: width,
+                                  child: CustomTextField(
+                                    label: 'Modelo',
+                                    hint: 'Ej. 5440',
+                                    controller: modelController,
+                                    prefixIcon: Icons.tune_outlined,
+                                  ),
+                                ),
+                                SizedBox(
+                                  width: width,
+                                  child: CustomTextField(
+                                    label: 'Descripcion',
+                                    hint: 'Descripcion del articulo',
+                                    controller: descripcionController,
+                                    prefixIcon: Icons.notes_outlined,
                                     lines: 3,
                                   ),
                                 ),
                               ],
+                            );
+                          },
+                        ),
+                        const SizedBox(height: 16),
+                        StatefulBuilder(
+                          builder: (context, setStateDialog) {
+                            return InkWell(
+                              onTap: () => setStateDialog(
+                                () => sinFactura = !sinFactura,
+                              ),
+                              borderRadius: BorderRadius.circular(12),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 12,
+                                ),
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                    color: sinFactura
+                                        ? AppColors.primaryBlue
+                                        : Theme.of(context)
+                                            .dividerColor
+                                            .withOpacity(0.5),
+                                  ),
+                                  color: sinFactura
+                                      ? AppColors.primaryBlue.withOpacity(0.08)
+                                      : Colors.transparent,
+                                ),
+                                child: Row(
+                                  children: [
+                                    Checkbox(
+                                      value: sinFactura,
+                                      onChanged: (val) => setStateDialog(
+                                        () => sinFactura = val ?? false,
+                                      ),
+                                      activeColor: AppColors.primaryBlue,
+                                      materialTapTargetSize:
+                                          MaterialTapTargetSize.shrinkWrap,
+                                      visualDensity: VisualDensity.compact,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    const Text(
+                                      'Articulo sin factura',
+                                      style: TextStyle(fontSize: 14),
+                                    ),
+                                  ],
+                                ),
+                              ),
                             );
                           },
                         ),
@@ -768,12 +883,12 @@ class _InventoryScreenState extends State<InventoryScreen> {
                         child: CustomButton(
                           label: 'Guardar articulo',
                           onPressed: () {
-                            if (nameController.text.isEmpty ||
+                            if (internalController.text.isEmpty ||
                                 serialController.text.isEmpty) {
                               ScaffoldMessenger.of(this.context).showSnackBar(
                                 const SnackBar(
                                   content: Text(
-                                    'Completa al menos nombre y numero de serie',
+                                    'Completa al menos No. Interno y No. Serie',
                                   ),
                                   backgroundColor: AppColors.error,
                                 ),
@@ -781,36 +896,60 @@ class _InventoryScreenState extends State<InventoryScreen> {
                               return;
                             }
 
-                            final quantity =
-                                int.tryParse(quantityController.text) ?? 0;
-
                             Navigator.pop(dialogContext, {
                               'id': 'INV-${items.length + 1}'.padLeft(7, '0'),
-                              'name': nameController.text,
-                              'category': categoryController.text.isEmpty
-                                  ? 'Sin categoria'
-                                  : categoryController.text,
-                              'brand': brandController.text.isEmpty
-                                  ? 'Sin marca'
-                                  : brandController.text,
-                              'model': modelController.text.isEmpty
-                                  ? 'Sin modelo'
-                                  : modelController.text,
+                              'name': internalController.text,
+                              'internal': internalController.text,
                               'serial': serialController.text,
-                              'internal': internalController.text.isEmpty
-                                  ? 'Sin interno'
-                                  : internalController.text,
-                              'quantity': quantity,
-                              'status': _resolveInventoryStatus(quantity),
-                              'location': locationController.text.isEmpty
-                                  ? 'Sin ubicacion'
-                                  : locationController.text,
                               'company': companyController.text.isEmpty
                                   ? 'Sin empresa'
                                   : companyController.text,
-                              'notes': notesController.text.isEmpty
-                                  ? 'Sin observaciones registradas.'
-                                  : notesController.text,
+                              'status': estatusController.text.isEmpty
+                                  ? 'Sin estatus'
+                                  : estatusController.text,
+                              'familia': familiaController.text.isEmpty
+                                  ? 'Sin familia'
+                                  : familiaController.text,
+                              'subfamilia': subfamiliaController.text.isEmpty
+                                  ? 'Sin sub familia'
+                                  : subfamiliaController.text,
+                              'usuarioAlta': usuarioAltaController.text.isEmpty
+                                  ? 'Sin usuario'
+                                  : usuarioAltaController.text,
+                              'usuarioBaja': usuarioBajaController.text.isEmpty
+                                  ? 'Sin usuario'
+                                  : usuarioBajaController.text,
+                              'fechaInicio': fechaInicioController.text.isEmpty
+                                  ? 'Sin fecha'
+                                  : fechaInicioController.text,
+                              'fechaFinal': fechaFinalController.text.isEmpty
+                                  ? 'Sin fecha'
+                                  : fechaFinalController.text,
+                              'noFactura': sinFactura
+                                  ? 'Sin factura'
+                                  : noFacturaController.text.isEmpty
+                                      ? 'Sin factura'
+                                      : noFacturaController.text,
+                              'sinFactura': sinFactura,
+                              'folioResguardo':
+                                  folioResguardoController.text.isEmpty
+                                      ? 'Sin folio'
+                                      : folioResguardoController.text,
+                              'model': modelController.text.isEmpty
+                                  ? 'Sin modelo'
+                                  : modelController.text,
+                              'description': descripcionController.text.isEmpty
+                                  ? 'Sin descripcion'
+                                  : descripcionController.text,
+                              'quantity': 1,
+                              'category': familiaController.text.isEmpty
+                                  ? 'Sin categoria'
+                                  : familiaController.text,
+                              'brand': 'Sin marca',
+                              'location': 'Sin ubicacion',
+                              'notes': descripcionController.text.isEmpty
+                                  ? 'Sin descripcion'
+                                  : descripcionController.text,
                             });
                           },
                           borderRadius: 14,
@@ -912,7 +1051,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                 const SizedBox(height: 24),
                 CustomTextField(
                   label: 'Buscar articulo',
-                  hint: 'Nombre, categoria o no. serie...',
+                  hint: 'Nombre, marca, no. serie, no. interno...',
                   controller: _searchController,
                   prefixIcon: Icons.search,
                   suffixIcon: Icons.camera_alt_outlined,
@@ -921,7 +1060,106 @@ class _InventoryScreenState extends State<InventoryScreen> {
                   },
                   onChanged: (_) => _filterItems(),
                 ),
-                const SizedBox(height: 24),
+                const SizedBox(height: 14),
+                // --- Filtros por tipo ---
+                _FilterSectionLabel(label: 'Tipo de equipo'),
+                const SizedBox(height: 8),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      for (final tipo in [
+                        'Todos',
+                        'Monitor',
+                        'Teclado',
+                        'Mouse',
+                        'CPU',
+                        'Laptop',
+                        'Impresora',
+                        'Escaner',
+                        'Tablet',
+                        'Servidor',
+                        'Switch',
+                        'UPS',
+                        'Proyector',
+                        'Telefono',
+                        'Disco',
+                      ])
+                        Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: FilterChip(
+                            label: Text(tipo),
+                            selected: _selectedTipo == tipo,
+                            onSelected: (_) {
+                              setState(() => _selectedTipo = tipo);
+                              _filterItems();
+                            },
+                            selectedColor:
+                                AppColors.primaryBlue.withOpacity(0.18),
+                            checkmarkColor: AppColors.primaryBlue,
+                            labelStyle: TextStyle(
+                              color: _selectedTipo == tipo
+                                  ? AppColors.primaryBlue
+                                  : null,
+                              fontWeight: _selectedTipo == tipo
+                                  ? FontWeight.w600
+                                  : FontWeight.normal,
+                            ),
+                            side: BorderSide(
+                              color: _selectedTipo == tipo
+                                  ? AppColors.primaryBlue
+                                  : Colors.grey.withOpacity(0.4),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                // --- Filtros por estatus ---
+                _FilterSectionLabel(label: 'Estatus'),
+                const SizedBox(height: 8),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      for (final estatus in [
+                        'Todos',
+                        'En Stock',
+                        'Bajo Stock',
+                        'Agotado',
+                      ])
+                        Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: FilterChip(
+                            label: Text(estatus),
+                            selected: _selectedEstatus == estatus,
+                            onSelected: (_) {
+                              setState(() => _selectedEstatus = estatus);
+                              _filterItems();
+                            },
+                            selectedColor: _estatusChipColor(estatus)
+                                .withOpacity(0.15),
+                            checkmarkColor: _estatusChipColor(estatus),
+                            labelStyle: TextStyle(
+                              color: _selectedEstatus == estatus
+                                  ? _estatusChipColor(estatus)
+                                  : null,
+                              fontWeight: _selectedEstatus == estatus
+                                  ? FontWeight.w600
+                                  : FontWeight.normal,
+                            ),
+                            side: BorderSide(
+                              color: _selectedEstatus == estatus
+                                  ? _estatusChipColor(estatus)
+                                  : Colors.grey.withOpacity(0.4),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 20),
                 if (filteredItems.isEmpty)
                   Container(
                     width: double.infinity,
@@ -976,6 +1214,24 @@ class _InventoryScreenState extends State<InventoryScreen> {
       subtitle:
           'Consulta existencias, series, ubicaciones y estado actual de los articulos disponibles.',
       icon: Icons.inventory_2_outlined,
+    );
+  }
+}
+
+class _FilterSectionLabel extends StatelessWidget {
+  final String label;
+  const _FilterSectionLabel({required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      label,
+      style: TextStyle(
+        fontSize: 12,
+        fontWeight: FontWeight.w600,
+        color: Theme.of(context).textTheme.bodySmall?.color?.withOpacity(0.7),
+        letterSpacing: 0.5,
+      ),
     );
   }
 }
