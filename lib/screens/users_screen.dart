@@ -194,10 +194,39 @@ class _UsersScreenState extends State<UsersScreen> {
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                AppHeroHeader(
+                  title: 'Gestion de usuarios',
+                  subtitle:
+                      'Administra los colaboradores, sus resguardos activos y el equipo asignado.',
+                  icon: Icons.people_alt_outlined,
+                ),
+                const SizedBox(height: 16),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: [
+                    _UsersBadge(
+                      icon: Icons.people_outline,
+                      label: '${users.length} usuarios',
+                    ),
+                    _UsersBadge(
+                      icon: Icons.assignment_outlined,
+                      label:
+                          '${users.fold<int>(0, (sum, u) => sum + (u['receipts'] as List).length)} resguardos',
+                    ),
+                    _UsersBadge(
+                      icon: Icons.domain_outlined,
+                      label:
+                          '${users.map((u) => u['socialReason']).toSet().length} empresas',
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 24),
                 CustomTextField(
-                  label: 'No. ID/Nombre',
-                  hint: 'Buscar por No. ID o nombre...',
+                  label: 'No. ID / Nombre',
+                  hint: 'Buscar por No. ID, nombre o departamento...',
                   controller: _searchController,
                   prefixIcon: Icons.search,
                   onChanged: (_) => _filterUsers(),
@@ -205,13 +234,29 @@ class _UsersScreenState extends State<UsersScreen> {
                 const SizedBox(height: 24),
                 if (filteredUsers.isEmpty)
                   Container(
+                    width: double.infinity,
                     padding: const EdgeInsets.all(32),
-                    child: Text(
-                      'No se encontraron usuarios',
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.7),
-                        fontSize: 16,
-                      ),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).cardColor,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Column(
+                      children: [
+                        Icon(
+                          Icons.people_outline,
+                          size: 42,
+                          color: Colors.grey[400],
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          'No se encontraron usuarios',
+                          style: TextStyle(
+                            color: Theme.of(context).textTheme.bodyMedium?.color,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
                     ),
                   )
                 else
@@ -237,6 +282,46 @@ class _UsersScreenState extends State<UsersScreen> {
         onPressed: () => Navigator.pushNamed(context, '/new_user'),
         backgroundColor: AppColors.primaryBlue,
         child: const Icon(Icons.add),
+      ),
+    );
+  }
+}
+
+class _UsersBadge extends StatelessWidget {
+  final IconData icon;
+  final String label;
+
+  const _UsersBadge({required this.icon, required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      decoration: BoxDecoration(
+        color: AppColors.primaryBlue,
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.primaryBlue.withValues(alpha: 0.35),
+            blurRadius: 6,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, color: Colors.white, size: 15),
+          const SizedBox(width: 6),
+          Text(
+            label,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -854,10 +939,10 @@ class _UserCardState extends State<_UserCard> {
                                     children: [
                                       Text(
                                         receipt['folio']?.toString() ?? '',
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontSize: 12,
                                           fontWeight: FontWeight.bold,
-                                          color: AppColors.darkText,
+                                          color: Theme.of(context).textTheme.bodyMedium?.color,
                                         ),
                                       ),
                                       const SizedBox(height: 4),
@@ -865,7 +950,7 @@ class _UserCardState extends State<_UserCard> {
                                         receipt['descripcion']?.toString() ?? '',
                                         style: TextStyle(
                                           fontSize: 11,
-                                          color: Colors.grey[700],
+                                          color: Theme.of(context).textTheme.bodySmall?.color,
                                         ),
                                       ),
                                     ],

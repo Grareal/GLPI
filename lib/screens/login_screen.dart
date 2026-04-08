@@ -196,20 +196,6 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
                             },
                           ),
                           const SizedBox(height: 12),
-                          // Recordarme
-                          Align(
-                            alignment: Alignment.centerRight,
-                            child: TextButton(
-                              onPressed: () {},
-                              child: Text(
-                                '¿Olvidaste tu contraseña?',
-                                style: TextStyle(
-                                  color: Colors.white.withValues(alpha: 0.8),
-                                  fontSize: 12,
-                                ),
-                              ),
-                            ),
-                          ),
                           const SizedBox(height: 20),
                           // Botón de login
                           CustomButton(
@@ -220,27 +206,6 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
                             backgroundColor: AppColors.primaryBlue,
                           ),
                           const SizedBox(height: 20),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Text(
-                                '¿No tienes cuenta? ',
-                                style: TextStyle(
-                                  color: Colors.white.withValues(alpha: 0.7),
-                                ),
-                              ),
-                              TextButton(
-                                onPressed: () {},
-                                child: const Text(
-                                  'Regístrate',
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
                         ],
                       ),
                     ),

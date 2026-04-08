@@ -313,10 +313,10 @@ class _HistoryCard extends StatelessWidget {
                   const SizedBox(height: 6),
                   Text(
                     item['details'],
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
-                      color: AppColors.mediumText,
+                      color: Theme.of(context).textTheme.bodySmall?.color,
                     ),
                   ),
                   const SizedBox(height: 8),
