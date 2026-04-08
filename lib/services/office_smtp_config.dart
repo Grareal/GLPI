@@ -1,9 +1,9 @@
 class OfficeSmtpConfig {
   const OfficeSmtpConfig({
-    this.host = 'smtp.office365.com',
+    this.host = 'smtp.gmail.com',
     this.port = 587,
-    this.username = 'correos.resguardos@outlook.com',
-    this.password = 'Pr3st4m0T1.2025',
+    this.username = 'tu_correo@gmail.com',
+    this.password = 'tu_app_password_de_google',
     this.senderName = 'Resguardos TI',
     this.ignoreBadCertificate = false,
     this.useStartTls = true,
@@ -20,6 +20,6 @@ class OfficeSmtpConfig {
   bool get isConfigured =>
       username.trim().isNotEmpty &&
       password.trim().isNotEmpty &&
-      username != 'tu_correo@outlook.com' &&
-      password != 'tu_password';
+      username != 'tu_correo@gmail.com' &&
+      password != 'tu_app_password_de_google';
 }

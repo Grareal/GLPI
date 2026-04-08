@@ -20,7 +20,7 @@ Future<void> main(List<String> args) async {
   // Minimal PDF for SMTP validation from terminal.
   await pdfFile.writeAsBytes(_samplePdfBytes(), flush: true);
 
-  stdout.writeln('Iniciando prueba SMTP...');
+  stdout.writeln('Iniciando prueba SMTP con Gmail...');
   stdout.writeln('Archivo adjunto: ${pdfFile.path}');
   stdout.writeln('Destinatarios TO: ${toRecipients.join(', ')}');
   stdout.writeln('Destinatarios CC: ${ccRecipients.join(', ')}');
@@ -30,7 +30,7 @@ Future<void> main(List<String> args) async {
       pdfFile: pdfFile,
       to: toRecipients,
       cc: ccRecipients,
-      subject: 'Prueba SMTP Office 365',
+      subject: 'Prueba SMTP Gmail',
       body: [
         'Este es un correo de prueba enviado desde la terminal.',
         '',

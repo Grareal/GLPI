@@ -21,7 +21,7 @@ class ReceiptEmailService {
   }) async {
     if (!_smtpConfig.isConfigured) {
       throw StateError(
-        'Configura tu cuenta en office_smtp_config.dart antes de enviar correos.',
+        'Configura tu cuenta Gmail y tu App Password en office_smtp_config.dart antes de enviar correos.',
       );
     }
 
