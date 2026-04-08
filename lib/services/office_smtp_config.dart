@@ -1,6 +1,10 @@
 class OfficeSmtpConfig {
   const OfficeSmtpConfig({
+<<<<<<< HEAD
     this.host = 'smtp.gmail.com',
+=======
+    this.host = 'smtp-mail.outlook.com',
+>>>>>>> origin/main
     this.port = 587,
     this.username = 'tu_correo@gmail.com',
     this.password = 'tu_app_password_de_google',
