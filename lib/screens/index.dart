@@ -9,3 +9,4 @@ export 'new_user_screen.dart';
 export 'history_screen.dart';
 export 'settings_screen.dart';
 export 'secret_game_screen.dart';
+export 'survivor_game_screen.dart';

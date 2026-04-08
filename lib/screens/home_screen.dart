@@ -225,6 +225,15 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                           if (showGame)
                             AnimatedMenuItem(
+                              title: 'Abyss Survivor',
+                              subtitle: 'Roguelite top-down',
+                              icon: Icons.auto_awesome_motion_rounded,
+                              iconColor: Colors.white,
+                              backgroundColor: const Color(0xFF1D3557),
+                              onTap: () => _navigateTo('/survivor_game'),
+                            ),
+                          if (showGame)
+                            AnimatedMenuItem(
                               title: 'Zona Arcade',
                               subtitle: 'Minijuego secreto',
                               icon: Icons.sports_esports,
@@ -319,6 +328,12 @@ class _HomeScreenState extends State<HomeScreen> {
                 title: 'Configuracion',
                 onTap: () => _navigateTo('/settings'),
               ),
+              if (showGame)
+                _DrawerItem(
+                  icon: Icons.auto_awesome_motion_rounded,
+                  title: 'Abyss Survivor',
+                  onTap: () => _navigateTo('/survivor_game'),
+                ),
               if (showGame)
                 _DrawerItem(
                   icon: Icons.videogame_asset_rounded,

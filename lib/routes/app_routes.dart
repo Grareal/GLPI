@@ -13,6 +13,7 @@ class AppRoutes {
   static const String history = '/history';
   static const String appSettings = '/settings';
   static const String secretGame = '/secret_game';
+  static const String survivorGame = '/survivor_game';
 
   static Route<dynamic> generateRoute(RouteSettings routeSettings) {
     switch (routeSettings.name) {
@@ -38,6 +39,8 @@ class AppRoutes {
         return MaterialPageRoute(builder: (_) => const SettingsScreen());
       case secretGame:
         return MaterialPageRoute(builder: (_) => const SecretGameScreen());
+      case survivorGame:
+        return MaterialPageRoute(builder: (_) => const SurvivorGameScreen());
       default:
         return MaterialPageRoute(
           builder: (_) => Scaffold(

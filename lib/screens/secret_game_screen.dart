@@ -18,15 +18,20 @@ class SecretGameScreen extends StatefulWidget {
 class _SecretGameScreenState extends State<SecretGameScreen> {
   static const String _bestScoreKey = 'secret_game_best_score';
   static const String _happyBirdBestKey = 'happy_bird_best_score';
+  static const String _jellySurvivorBestKey = 'jelly_survivor_best_score';
 
   final Random _random = Random();
   final List<_BugTarget> _targets = [];
   final List<_PipePair> _pipes = [];
+  final List<_JellyEnemy> _jellyEnemies = [];
+  final List<_DamagePopup> _damagePopups = [];
 
   Timer? _gameTimer;
   Timer? _spawnTimer;
   Timer? _birdLoopTimer;
   Timer? _pipeSpawnTimer;
+  Timer? _survivalLoopTimer;
+  Timer? _jellySpawnTimer;
 
   int _selectedMode = 0;
 
@@ -50,10 +55,27 @@ class _SecretGameScreenState extends State<SecretGameScreen> {
   double _birdCanvasWidth = 0;
   double _birdCanvasHeight = 0;
 
+  double _survivorX = 0.0;
+  double _survivorY = 0.0;
+  int _survivalScore = 0;
+  int _survivalBestScore = 0;
+  int _survivalLevel = 1;
+  int _survivalLives = 4;
+  int _survivalSeconds = 0;
+  String _survivalStatus = 'Arrastra para moverte y resiste la ola.';
+  bool _survivalAlive = false;
+  double _survivalWidth = 0;
+  double _survivalHeight = 0;
+  double _bladeAngle = 0;
+  double _projectileAngle = 0;
+
   static const double _birdSize = 52;
   static const double _birdLeftFactor = 0.22;
   static const double _pipeWidthFactor = 0.18;
   static const double _collisionInset = 8;
+  static const double _survivorSize = 30;
+  static const double _orbitRadius = 64;
+  static const int _survivalMaxLives = 4;
 
   @override
   void initState() {
@@ -79,6 +101,7 @@ class _SecretGameScreenState extends State<SecretGameScreen> {
     setState(() {
       _savedBestScore = preferences.getInt(_bestScoreKey) ?? 0;
       _birdBestScore = preferences.getInt(_happyBirdBestKey) ?? 0;
+      _survivalBestScore = preferences.getInt(_jellySurvivorBestKey) ?? 0;
     });
   }
 
@@ -86,6 +109,7 @@ class _SecretGameScreenState extends State<SecretGameScreen> {
     final preferences = await SharedPreferences.getInstance();
     await preferences.setInt(_bestScoreKey, _savedBestScore);
     await preferences.setInt(_happyBirdBestKey, _birdBestScore);
+    await preferences.setInt(_jellySurvivorBestKey, _survivalBestScore);
   }
 
   void _selectMode(int mode) {
@@ -98,8 +122,10 @@ class _SecretGameScreenState extends State<SecretGameScreen> {
 
     if (mode == 0) {
       _startBugGame();
-    } else {
+    } else if (mode == 1) {
       _startBirdGame();
+    } else {
+      _startSurvivalGame();
     }
   }
 
@@ -108,6 +134,8 @@ class _SecretGameScreenState extends State<SecretGameScreen> {
     _spawnTimer?.cancel();
     _birdLoopTimer?.cancel();
     _pipeSpawnTimer?.cancel();
+    _survivalLoopTimer?.cancel();
+    _jellySpawnTimer?.cancel();
   }
 
   void _startBugGame() {
@@ -361,6 +389,220 @@ class _SecretGameScreenState extends State<SecretGameScreen> {
     _persistScores();
   }
 
+  void _startSurvivalGame() {
+    _stopAllGames();
+
+    setState(() {
+      _jellyEnemies.clear();
+      _survivorX = 0;
+      _survivorY = 0;
+      _survivalScore = 0;
+      _survivalLevel = 1;
+      _survivalLives = _survivalMaxLives;
+      _survivalSeconds = 0;
+      _bladeAngle = 0;
+      _projectileAngle = 0;
+      _survivalAlive = true;
+      _survivalStatus = 'Arrastra para esquivar y deja que las cuchillas limpien la ola.';
+    });
+
+    _restartJellySpawnTimer();
+
+    _gameTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted || !_survivalAlive || _selectedMode != 2) return;
+      setState(() {
+        _survivalSeconds += 1;
+        _survivalScore += 5;
+        _survivalLevel = 1 + (_survivalSeconds ~/ 12);
+        if (_survivalScore > _survivalBestScore) {
+          _survivalBestScore = _survivalScore;
+        }
+      });
+      _restartJellySpawnTimer();
+    });
+
+    _survivalLoopTimer = Timer.periodic(const Duration(milliseconds: 30), (_) {
+      if (!mounted || !_survivalAlive || _selectedMode != 2) return;
+      _tickSurvivalGame();
+    });
+  }
+
+  void _spawnJellyEnemy() {
+    final side = _random.nextInt(4);
+    late double x;
+    late double y;
+    switch (side) {
+      case 0:
+        x = _random.nextDouble() * 2 - 1;
+        y = -1.15;
+        break;
+      case 1:
+        x = 1.15;
+        y = _random.nextDouble() * 2 - 1;
+        break;
+      case 2:
+        x = _random.nextDouble() * 2 - 1;
+        y = 1.15;
+        break;
+      default:
+        x = -1.15;
+        y = _random.nextDouble() * 2 - 1;
+    }
+
+    setState(() {
+      final packSize = 1 + (_survivalLevel ~/ 3);
+      for (var i = 0; i < packSize; i++) {
+        final spreadX = (_random.nextDouble() - 0.5) * 0.12;
+        final spreadY = (_random.nextDouble() - 0.5) * 0.12;
+        _jellyEnemies.add(
+          _JellyEnemy(
+            x: (x + spreadX).clamp(-1.2, 1.2),
+            y: (y + spreadY).clamp(-1.2, 1.2),
+            speed: 0.008 + (_survivalLevel * 0.00075) + (_random.nextDouble() * 0.003),
+            size: 20 + _random.nextDouble() * 20,
+          ),
+        );
+      }
+    });
+  }
+
+  void _restartJellySpawnTimer() {
+    _jellySpawnTimer?.cancel();
+    final interval = max(280, 950 - ((_survivalLevel - 1) * 55));
+    _jellySpawnTimer = Timer.periodic(Duration(milliseconds: interval), (_) {
+      if (!mounted || !_survivalAlive || _selectedMode != 2) return;
+      _spawnJellyEnemy();
+    });
+  }
+
+  void _tickSurvivalGame() {
+    setState(() {
+      _bladeAngle += 0.09 + (_survivalLevel * 0.006);
+      _projectileAngle += 0.06;
+
+      for (final enemy in _jellyEnemies) {
+        final dx = _survivorX - enemy.x;
+        final dy = _survivorY - enemy.y;
+        final distance = sqrt((dx * dx) + (dy * dy));
+        if (distance == 0) continue;
+        enemy.x += (dx / distance) * enemy.speed;
+        enemy.y += (dy / distance) * enemy.speed;
+        enemy.wobble += 0.08;
+      }
+
+      final orbitHits = <_JellyEnemy>{};
+      for (final enemy in _jellyEnemies) {
+        final dx = enemy.x - _survivorX;
+        final dy = enemy.y - _survivorY;
+        final distance = sqrt((dx * dx) + (dy * dy));
+        final pixelDistance = distance * min(_survivalWidth, _survivalHeight) / 2;
+        if (distance > 0.07 && pixelDistance <= _orbitRadius + (enemy.size / 2) - 6) {
+          orbitHits.add(enemy);
+          _survivalScore += 12;
+          if (_survivalScore > _survivalBestScore) {
+            _survivalBestScore = _survivalScore;
+          }
+          _spawnDamagePopup(enemy.x, enemy.y, '35');
+          continue;
+        }
+
+        final projectileDistance = _distanceToProjectilePath(enemy.x, enemy.y);
+        if (projectileDistance < 0.06) {
+          orbitHits.add(enemy);
+          _survivalScore += 18;
+          if (_survivalScore > _survivalBestScore) {
+            _survivalBestScore = _survivalScore;
+          }
+          _spawnDamagePopup(enemy.x, enemy.y, '52');
+        }
+      }
+
+      _jellyEnemies.removeWhere((enemy) => orbitHits.contains(enemy));
+      _jellyEnemies.removeWhere((enemy) => enemy.x.abs() > 1.4 || enemy.y.abs() > 1.4);
+      for (final popup in _damagePopups) {
+        popup.y -= 0.018;
+        popup.opacity -= 0.03;
+      }
+      _damagePopups.removeWhere((popup) => popup.opacity <= 0);
+    });
+
+    final collisionEnemy = _jellyEnemies.any((enemy) {
+      final dx = enemy.x - _survivorX;
+      final dy = enemy.y - _survivorY;
+      return sqrt((dx * dx) + (dy * dy)) < 0.08;
+    });
+
+    if (collisionEnemy) {
+      _registerSurvivalHit();
+    }
+  }
+
+  void _registerSurvivalHit() {
+    if (!_survivalAlive) return;
+
+    setState(() {
+      _survivalLives -= 1;
+      _jellyEnemies.clear();
+      _survivalStatus = _survivalLives > 0
+          ? 'Impacto recibido. Respira y recompone la zona.'
+          : 'La marea te alcanzo.';
+    });
+
+    if (_survivalLives <= 0) {
+      _finishSurvivalGame();
+    }
+  }
+
+  void _finishSurvivalGame() {
+    _survivalLoopTimer?.cancel();
+    _jellySpawnTimer?.cancel();
+    _gameTimer?.cancel();
+    setState(() {
+      _survivalAlive = false;
+    });
+    _persistScores();
+  }
+
+  void _moveSurvivor(Offset localPosition) {
+    if (_selectedMode != 2 || !_survivalAlive || _survivalWidth <= 0 || _survivalHeight <= 0) {
+      return;
+    }
+
+    final normalizedX = ((localPosition.dx / _survivalWidth) * 2) - 1;
+    final normalizedY = ((localPosition.dy / _survivalHeight) * 2) - 1;
+
+    setState(() {
+      _survivorX = normalizedX.clamp(-0.9, 0.9);
+      _survivorY = normalizedY.clamp(-0.9, 0.9);
+      _survivalStatus = 'Mantente en movimiento.';
+    });
+  }
+
+  void _spawnDamagePopup(double x, double y, String text) {
+    _damagePopups.add(
+      _DamagePopup(
+        x: x,
+        y: y,
+        label: text,
+      ),
+    );
+  }
+
+  double _distanceToProjectilePath(double enemyX, double enemyY) {
+    final angleA = _projectileAngle;
+    final angleB = _projectileAngle + pi;
+    final pointA = Offset(
+      _survivorX + (cos(angleA) * 0.32),
+      _survivorY + (sin(angleA) * 0.32),
+    );
+    final pointB = Offset(
+      _survivorX + (cos(angleB) * 0.32),
+      _survivorY + (sin(angleB) * 0.32),
+    );
+    final enemy = Offset(enemyX, enemyY);
+    return min((enemy - pointA).distance, (enemy - pointB).distance);
+  }
+
   @override
   Widget build(BuildContext context) {
     if (!AuthService.instance.isEasterEggUser) {
@@ -396,13 +638,21 @@ class _SecretGameScreenState extends State<SecretGameScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               AppHeroHeader(
-                title: _selectedMode == 0 ? 'Caza bichos turbo' : 'Happy Bird',
+                title: _selectedMode == 0
+                    ? 'Caza bichos turbo'
+                    : _selectedMode == 1
+                        ? 'Happy Bird'
+                        : 'Jelly Survivor',
                 subtitle: _selectedMode == 0
                     ? 'Revienta objetivos antes de que escapen. Sube el combo y rompe tu propia marca.'
-                    : 'Mantente volando entre tubos, suma puntos y conserva el ritmo.',
+                    : _selectedMode == 1
+                        ? 'Mantente volando entre tubos, suma puntos y conserva el ritmo.'
+                        : 'Sobrevive a la marea, gira cuchillas alrededor y aguanta oleadas cada vez mas densas.',
                 icon: _selectedMode == 0
                     ? Icons.sports_esports_rounded
-                    : Icons.flutter_dash_rounded,
+                    : _selectedMode == 1
+                        ? Icons.flutter_dash_rounded
+                        : Icons.auto_awesome_motion_rounded,
               ),
               const SizedBox(height: 16),
               _buildModeSelector(),
@@ -411,10 +661,14 @@ class _SecretGameScreenState extends State<SecretGameScreen> {
                 _buildBugBadges(),
                 const SizedBox(height: 20),
                 _buildBugGameCard(),
-              ] else ...[
+              ] else if (_selectedMode == 1) ...[
                 _buildBirdBadges(),
                 const SizedBox(height: 20),
                 _buildBirdGameCard(),
+              ] else ...[
+                _buildSurvivalBadges(),
+                const SizedBox(height: 20),
+                _buildSurvivalGameCard(),
               ],
             ],
           ),
@@ -445,6 +699,14 @@ class _SecretGameScreenState extends State<SecretGameScreen> {
               title: 'Happy Bird',
               selected: _selectedMode == 1,
               onTap: () => _selectMode(1),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: _ModeButton(
+              title: 'Jelly Survivor',
+              selected: _selectedMode == 2,
+              onTap: () => _selectMode(2),
             ),
           ),
         ],
@@ -745,6 +1007,314 @@ class _SecretGameScreenState extends State<SecretGameScreen> {
     );
   }
 
+  Widget _buildSurvivalBadges() {
+    return Wrap(
+      spacing: 10,
+      runSpacing: 10,
+      children: [
+        _GameBadge(label: 'Puntos', value: '$_survivalScore', icon: Icons.stars_rounded),
+        _GameBadge(label: 'Nivel', value: '$_survivalLevel', icon: Icons.bolt_rounded),
+        _GameBadge(label: 'Vidas', value: '$_survivalLives', icon: Icons.favorite_rounded),
+        _GameBadge(label: 'Tiempo', value: '${_survivalSeconds}s', icon: Icons.timer_outlined),
+        _GameBadge(
+          label: 'Record',
+          value: '$_survivalBestScore',
+          icon: Icons.emoji_events_outlined,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSurvivalGameCard() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardColor,
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(
+              alpha: Theme.of(context).brightness == Brightness.dark ? 0.22 : 0.10,
+            ),
+            blurRadius: 18,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  _survivalStatus,
+                  style: TextStyle(
+                    color: Theme.of(context).textTheme.bodyMedium?.color,
+                    fontSize: 13,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              OutlinedButton.icon(
+                onPressed: _startSurvivalGame,
+                icon: const Icon(Icons.refresh_rounded),
+                label: Text(_survivalAlive ? 'Reiniciar' : 'Jugar otra vez'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          AspectRatio(
+            aspectRatio: 1,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                _survivalWidth = constraints.maxWidth;
+                _survivalHeight = constraints.maxHeight;
+                return GestureDetector(
+                  onPanDown: (details) => _moveSurvivor(details.localPosition),
+                  onPanUpdate: (details) => _moveSurvivor(details.localPosition),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(24),
+                      gradient: const LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          Color(0xFF17111F),
+                          Color(0xFF0D1222),
+                        ],
+                      ),
+                      border: Border.all(
+                        color: AppColors.primaryBlue.withValues(alpha: 0.16),
+                      ),
+                    ),
+                    child: Stack(
+                      children: [
+                        Positioned.fill(
+                          child: CustomPaint(
+                            painter: _StarfieldPainter(
+                              densityBoost: _survivalLevel,
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          top: 16,
+                          left: 16,
+                          right: 16,
+                          child: _buildSurvivalHud(),
+                        ),
+                        for (final enemy in _jellyEnemies)
+                          Positioned(
+                            left: ((enemy.x + 1) / 2) * constraints.maxWidth - (enemy.size / 2),
+                            top: ((enemy.y + 1) / 2) * constraints.maxHeight - (enemy.size / 2),
+                            child: Transform.translate(
+                              offset: Offset(0, sin(enemy.wobble) * 4),
+                              child: SizedBox(
+                                width: enemy.size,
+                                height: enemy.size,
+                                child: CustomPaint(
+                                  painter: _JellyfishPainter(
+                                    tint: const Color(0xFF8EC9AF),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ..._buildProjectileWidgets(constraints),
+                        for (final popup in _damagePopups)
+                          Positioned(
+                            left: ((popup.x + 1) / 2) * constraints.maxWidth,
+                            top: ((popup.y + 1) / 2) * constraints.maxHeight,
+                            child: Opacity(
+                              opacity: popup.opacity.clamp(0, 1),
+                              child: Text(
+                                popup.label,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                          ),
+                        Positioned(
+                          left: ((_survivorX + 1) / 2) * constraints.maxWidth - (_survivorSize / 2),
+                          top: ((_survivorY + 1) / 2) * constraints.maxHeight - (_survivorSize / 2),
+                          child: Stack(
+                            alignment: Alignment.center,
+                            children: [
+                              Transform.rotate(
+                                angle: _bladeAngle,
+                                child: SizedBox(
+                                  width: _orbitRadius * 2,
+                                  height: _orbitRadius * 2,
+                                  child: CustomPaint(
+                                    painter: _BladeOrbitPainter(),
+                                  ),
+                                ),
+                              ),
+                              Container(
+                                width: _survivorSize,
+                                height: _survivorSize,
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFF8E3CF),
+                                  shape: BoxShape.circle,
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: const Color(0xFFF8E3CF).withValues(alpha: 0.24),
+                                      blurRadius: 14,
+                                    ),
+                                  ],
+                                ),
+                                child: const Icon(
+                                  Icons.adb_rounded,
+                                  color: Color(0xFF2F2740),
+                                  size: 18,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (!_survivalAlive)
+                          _CenterOverlay(
+                            title: 'Jelly Survivor',
+                            subtitle:
+                                'Supervivencia: ${_survivalSeconds}s\nPuntaje: $_survivalScore\nRecord: $_survivalBestScore',
+                          ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _buildProjectileWidgets(BoxConstraints constraints) {
+    final widgets = <Widget>[];
+    final projectileAngles = [_projectileAngle, _projectileAngle + pi];
+
+    for (final angle in projectileAngles) {
+      final x = _survivorX + (cos(angle) * 0.32);
+      final y = _survivorY + (sin(angle) * 0.32);
+      widgets.add(
+        Positioned(
+          left: ((x + 1) / 2) * constraints.maxWidth - 8,
+          top: ((y + 1) / 2) * constraints.maxHeight - 8,
+          child: Transform.rotate(
+            angle: angle,
+            child: Container(
+              width: 16,
+              height: 16,
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFF1E6),
+                borderRadius: BorderRadius.circular(6),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFFFFF1E6).withValues(alpha: 0.36),
+                    blurRadius: 10,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return widgets;
+  }
+
+  Widget _buildSurvivalHud() {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Wrap(
+                spacing: 6,
+                children: List.generate(_survivalMaxLives, (index) {
+                  final alive = index < _survivalLives;
+                  return Icon(
+                    Icons.favorite_rounded,
+                    size: 22,
+                    color: alive
+                        ? const Color(0xFFFF5C8A)
+                        : Colors.white.withValues(alpha: 0.18),
+                  );
+                }),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                '${_jellyEnemies.length.toString().padLeft(3, '0')} / 999',
+                style: TextStyle(
+                  color: Colors.white.withValues(alpha: 0.72),
+                  fontSize: 11,
+                  letterSpacing: 1.2,
+                ),
+              ),
+            ],
+          ),
+        ),
+        Column(
+          children: [
+            Text(
+              'Level',
+              style: TextStyle(
+                color: Colors.white.withValues(alpha: 0.82),
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            Text(
+              '$_survivalLevel',
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 30,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ],
+        ),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                _formatSurvivalClock(_survivalSeconds),
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 26,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 1,
+                ),
+              ),
+              Text(
+                'Survive!',
+                style: TextStyle(
+                  color: const Color(0xFFB9D7C8).withValues(alpha: 0.92),
+                  fontSize: 14,
+                  fontStyle: FontStyle.italic,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  String _formatSurvivalClock(int seconds) {
+    final minutes = seconds ~/ 60;
+    final remainingSeconds = seconds % 60;
+    return '${minutes.toString().padLeft(2, '0')}:${remainingSeconds.toString().padLeft(2, '0')}';
+  }
+
   Widget _buildPipe(BoxConstraints constraints, _PipePair pipe, {required bool isTop}) {
     final left = constraints.maxWidth * pipe.x;
     final gapCenterY = ((pipe.gapCenter + 1) / 2) * constraints.maxHeight;
@@ -934,6 +1504,34 @@ class _PipePair {
   }) : passed = false;
 }
 
+class _JellyEnemy {
+  double x;
+  double y;
+  final double speed;
+  final double size;
+  double wobble;
+
+  _JellyEnemy({
+    required this.x,
+    required this.y,
+    required this.speed,
+    required this.size,
+  }) : wobble = 0;
+}
+
+class _DamagePopup {
+  double x;
+  double y;
+  double opacity;
+  final String label;
+
+  _DamagePopup({
+    required this.x,
+    required this.y,
+    required this.label,
+  }) : opacity = 1;
+}
+
 class _CloudPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
@@ -950,6 +1548,139 @@ class _CloudPainter extends CustomPainter {
       Rect.fromLTWH(size.width * 0.22, size.height * 0.62, 100, 36),
       paint,
     );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class _StarfieldPainter extends CustomPainter {
+  const _StarfieldPainter({
+    required this.densityBoost,
+  });
+
+  final int densityBoost;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final starPaint = Paint()..color = Colors.white.withValues(alpha: 0.28);
+    final glowPaint = Paint()..color = const Color(0xFF8EC9AF).withValues(alpha: 0.10);
+    final mistPaint = Paint()..color = const Color(0xFF5B8C7B).withValues(alpha: 0.12);
+
+    final totalStars = 70 + (densityBoost * 10);
+    for (var i = 0; i < totalStars; i++) {
+      final dx = (i * 37 % 100) / 100 * size.width;
+      final dy = (i * 53 % 100) / 100 * size.height;
+      canvas.drawCircle(Offset(dx, dy), i % 4 == 0 ? 1.7 : 1.1, starPaint);
+    }
+
+    for (var i = 0; i < 18; i++) {
+      final dx = (i * 23 % 100) / 100 * size.width;
+      final dy = (i * 41 % 100) / 100 * size.height;
+      final radius = 14 + ((i % 5) * 6);
+      canvas.drawCircle(Offset(dx, dy), radius.toDouble(), mistPaint);
+    }
+
+    canvas.drawCircle(Offset(size.width * 0.18, size.height * 0.82), 42, glowPaint);
+    canvas.drawCircle(Offset(size.width * 0.84, size.height * 0.22), 34, glowPaint);
+    canvas.drawCircle(Offset(size.width * 0.72, size.height * 0.74), 56, glowPaint);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class _BladeOrbitPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final bladePaint = Paint()..color = const Color(0xFFF8E3CF);
+    final hubPaint = Paint()..color = Colors.white.withValues(alpha: 0.18);
+
+    canvas.drawCircle(center, 10, hubPaint);
+
+    for (var i = 0; i < 2; i++) {
+      canvas.save();
+      canvas.translate(center.dx, center.dy);
+      canvas.rotate(i * pi);
+
+      final path = Path()
+        ..moveTo(0, 0)
+        ..arcToPoint(
+          const Offset(48, -38),
+          radius: const Radius.circular(52),
+          clockwise: false,
+        )
+        ..lineTo(62, 0)
+        ..arcToPoint(
+          const Offset(48, 38),
+          radius: const Radius.circular(52),
+          clockwise: false,
+        )
+        ..close();
+
+      canvas.drawPath(path, bladePaint);
+
+      final cutPaint = Paint()
+        ..color = const Color(0xFF2A2235)
+        ..strokeWidth = 2.2
+        ..style = PaintingStyle.stroke;
+
+      for (var notch = 0; notch < 6; notch++) {
+        final angle = -0.55 + (notch * 0.22);
+        final inner = Offset(cos(angle) * 26, sin(angle) * 26);
+        final outer = Offset(cos(angle) * 44, sin(angle) * 44);
+        canvas.drawLine(inner, outer, cutPaint);
+      }
+
+      canvas.restore();
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class _JellyfishPainter extends CustomPainter {
+  const _JellyfishPainter({
+    required this.tint,
+  });
+
+  final Color tint;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final domePaint = Paint()..color = tint.withValues(alpha: 0.86);
+    final tentaclePaint = Paint()
+      ..color = tint.withValues(alpha: 0.48)
+      ..strokeWidth = max(1.4, size.width * 0.07)
+      ..strokeCap = StrokeCap.round;
+
+    final domeRect = Rect.fromLTWH(
+      size.width * 0.14,
+      size.height * 0.08,
+      size.width * 0.72,
+      size.height * 0.48,
+    );
+
+    canvas.drawArc(domeRect, pi, pi, true, domePaint);
+
+    final eyePaint = Paint()..color = Colors.white.withValues(alpha: 0.56);
+    canvas.drawCircle(Offset(size.width * 0.38, size.height * 0.34), size.width * 0.05, eyePaint);
+    canvas.drawCircle(Offset(size.width * 0.62, size.height * 0.34), size.width * 0.05, eyePaint);
+
+    for (var i = 0; i < 5; i++) {
+      final startX = size.width * (0.24 + (i * 0.12));
+      final path = Path()
+        ..moveTo(startX, size.height * 0.52)
+        ..quadraticBezierTo(
+          startX + (i.isEven ? -size.width * 0.06 : size.width * 0.06),
+          size.height * 0.76,
+          startX,
+          size.height * 0.96,
+        );
+      canvas.drawPath(path, tentaclePaint);
+    }
   }
 
   @override
