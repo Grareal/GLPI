@@ -250,7 +250,7 @@ class _HistoryCard extends StatelessWidget {
         color: Theme.of(context).cardColor,
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(isDark ? 0.24 : 0.1),
+            color: Colors.black.withValues(alpha: isDark ? 0.24 : 0.1),
             blurRadius: 12,
             offset: const Offset(0, 4),
           ),
@@ -266,7 +266,7 @@ class _HistoryCard extends StatelessWidget {
               height: 52,
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(16),
-                color: color.withOpacity(0.15),
+                color: color.withValues(alpha: 0.15),
               ),
               child: Icon(
                 item['icon'],
@@ -296,7 +296,7 @@ class _HistoryCard extends StatelessWidget {
                           vertical: 6,
                         ),
                         decoration: BoxDecoration(
-                          color: AppColors.primaryBlue.withOpacity(0.08),
+                          color: AppColors.primaryBlue.withValues(alpha: 0.08),
                           borderRadius: BorderRadius.circular(999),
                         ),
                         child: Text(
@@ -361,29 +361,36 @@ class _HistoryBadge extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
       decoration: BoxDecoration(
         color: isDark
-            ? AppColors.primaryBlue.withOpacity(0.18)
-            : AppColors.primaryBlue.withOpacity(0.08),
+            ? AppColors.primaryBlue.withValues(alpha: 0.28)
+            : AppColors.primaryBlue,
         borderRadius: BorderRadius.circular(999),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.primaryBlue.withValues(alpha: isDark ? 0.22 : 0.35),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
         border: Border.all(
           color: isDark
-              ? AppColors.primaryBlue.withOpacity(0.24)
-              : AppColors.primaryBlue.withOpacity(0.12),
+              ? AppColors.primaryBlue.withValues(alpha: 0.50)
+              : Colors.white.withValues(alpha: 0.22),
         ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 16, color: AppColors.primaryBlue),
-          const SizedBox(width: 8),
+          Icon(icon, size: 15, color: Colors.white),
+          const SizedBox(width: 7),
           Text(
             label,
             style: const TextStyle(
-              color: AppColors.primaryBlue,
+              color: Colors.white,
               fontSize: 12,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w700,
             ),
           ),
         ],

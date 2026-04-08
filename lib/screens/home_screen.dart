@@ -28,12 +28,11 @@ class _HomeScreenState extends State<HomeScreen> {
             child: const Text('Cancelar'),
           ),
           TextButton(
-            onPressed: () {
+            onPressed: () async {
               Navigator.pop(context);
-              AuthService.instance.logout().then((_) {
-                if (!mounted) return;
-                Navigator.pushReplacementNamed(this.context, '/login');
-              });
+              final navigator = Navigator.of(this.context);
+              await AuthService.instance.logout();
+              navigator.pushReplacementNamed('/login');
             },
             child: const Text(
               'Cerrar sesion',
@@ -86,7 +85,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               Text(
                                 'Bienvenido de nuevo,',
                                 style: TextStyle(
-                                  color: Colors.white.withOpacity(0.8),
+                                  color: Colors.white.withValues(alpha: 0.8),
                                   fontSize: 14,
                                 ),
                               ),
@@ -106,9 +105,9 @@ class _HomeScreenState extends State<HomeScreen> {
                             height: 50,
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
-                              color: Colors.white.withOpacity(0.2),
+                              color: Colors.white.withValues(alpha: 0.2),
                               border: Border.all(
-                                color: Colors.white.withOpacity(0.3),
+                                color: Colors.white.withValues(alpha: 0.3),
                                 width: 2,
                               ),
                             ),
@@ -127,10 +126,10 @@ class _HomeScreenState extends State<HomeScreen> {
                           vertical: 12,
                         ),
                         decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.15),
+                          color: Colors.white.withValues(alpha: 0.15),
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
-                            color: Colors.white.withOpacity(0.2),
+                            color: Colors.white.withValues(alpha: 0.2),
                             width: 1,
                           ),
                         ),
@@ -278,7 +277,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       height: 60,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: Colors.white.withOpacity(0.2),
+                        color: Colors.white.withValues(alpha: 0.2),
                         border: Border.all(
                           color: Colors.white,
                           width: 2,
@@ -303,7 +302,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     Text(
                       showGame ? 'Usuario especial' : 'Administrador',
                       style: TextStyle(
-                        color: Colors.white.withOpacity(0.8),
+                        color: Colors.white.withValues(alpha: 0.8),
                         fontSize: 12,
                       ),
                     ),
@@ -330,11 +329,10 @@ class _HomeScreenState extends State<HomeScreen> {
               _DrawerItem(
                 icon: Icons.logout,
                 title: 'Cerrar sesion',
-                onTap: () {
-                  AuthService.instance.logout().then((_) {
-                    if (!mounted) return;
-                    Navigator.pushReplacementNamed(context, '/login');
-                  });
+                onTap: () async {
+                  final navigator = Navigator.of(context);
+                  await AuthService.instance.logout();
+                  navigator.pushReplacementNamed('/login');
                 },
               ),
             ],
@@ -390,11 +388,11 @@ class _DrawerItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListTile(
-      leading: Icon(icon, color: Colors.white.withOpacity(0.8)),
+      leading: Icon(icon, color: Colors.white.withValues(alpha: 0.8)),
       title: Text(
         title,
         style: TextStyle(
-          color: Colors.white.withOpacity(0.9),
+          color: Colors.white.withValues(alpha: 0.9),
           fontWeight: FontWeight.w500,
         ),
       ),

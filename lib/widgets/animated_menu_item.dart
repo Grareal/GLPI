@@ -68,7 +68,7 @@ class _AnimatedMenuItemState extends State<AnimatedMenuItem>
               borderRadius: BorderRadius.circular(20),
               boxShadow: [
                 BoxShadow(
-                  color: widget.backgroundColor.withOpacity(0.2),
+                  color: widget.backgroundColor.withValues(alpha: 0.2),
                   blurRadius: 12,
                   offset: const Offset(0, 6),
                 ),
@@ -88,7 +88,7 @@ class _AnimatedMenuItemState extends State<AnimatedMenuItem>
                         height: 60,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: Colors.white.withOpacity(0.2),
+                          color: Colors.white.withValues(alpha: 0.2),
                         ),
                         child: Icon(
                           widget.icon,
@@ -116,7 +116,7 @@ class _AnimatedMenuItemState extends State<AnimatedMenuItem>
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: 11,
-                          color: Colors.white.withOpacity(0.7),
+                          color: Colors.white.withValues(alpha: 0.7),
                         ),
                       ),
                     ],

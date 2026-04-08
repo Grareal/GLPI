@@ -25,19 +25,28 @@ class AppHeroHeader extends StatelessWidget {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
+            Color(0xFF0F5FCC),
             Color(0xFF1573E6),
-            Color(0xFF1E90FF),
-            Color(0xFF31C5E7),
+            Color(0xFF0EAAD4),
           ],
-          stops: [0.0, 0.58, 1.0],
+          stops: [0.0, 0.55, 1.0],
         ),
         boxShadow: [
           BoxShadow(
-            color: AppColors.primaryBlue.withOpacity(0.24),
-            blurRadius: 24,
-            offset: const Offset(0, 14),
+            color: AppColors.primaryBlue.withValues(alpha: 0.52),
+            blurRadius: 32,
+            offset: const Offset(0, 16),
+          ),
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.22),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
           ),
         ],
+        border: Border.all(
+          color: Colors.white.withValues(alpha: 0.18),
+          width: 1.2,
+        ),
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(24),
@@ -48,7 +57,7 @@ class AppHeroHeader extends StatelessWidget {
               right: -30,
               child: _GlowCircle(
                 size: 148,
-                color: Colors.white.withOpacity(0.14),
+                color: Colors.white.withValues(alpha: 0.14),
               ),
             ),
             Positioned(
@@ -56,7 +65,7 @@ class AppHeroHeader extends StatelessWidget {
               right: 62,
               child: _GlowCircle(
                 size: 108,
-                color: Colors.white.withOpacity(0.09),
+                color: Colors.white.withValues(alpha: 0.09),
               ),
             ),
             Positioned(
@@ -67,7 +76,7 @@ class AppHeroHeader extends StatelessWidget {
                 height: 88,
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(26),
-                  border: Border.all(color: Colors.white.withOpacity(0.10)),
+                  border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
                 ),
               ),
             ),
@@ -79,7 +88,7 @@ class AppHeroHeader extends StatelessWidget {
                 height: 54,
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(999),
-                  color: Colors.white.withOpacity(0.08),
+                  color: Colors.white.withValues(alpha: 0.08),
                 ),
               ),
             ),
@@ -94,13 +103,13 @@ class AppHeroHeader extends StatelessWidget {
                       height: 62,
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(20),
-                        color: Colors.white.withOpacity(0.16),
+                        color: Colors.white.withValues(alpha: 0.16),
                         border: Border.all(
-                          color: Colors.white.withOpacity(0.14),
+                          color: Colors.white.withValues(alpha: 0.14),
                         ),
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.black.withOpacity(0.08),
+                            color: Colors.black.withValues(alpha: 0.08),
                             blurRadius: 18,
                             offset: const Offset(0, 8),
                           ),
@@ -124,9 +133,9 @@ class AppHeroHeader extends StatelessWidget {
                             ),
                             decoration: BoxDecoration(
                               borderRadius: BorderRadius.circular(999),
-                              color: Colors.white.withOpacity(0.14),
+                              color: Colors.white.withValues(alpha: 0.14),
                               border: Border.all(
-                                color: Colors.white.withOpacity(0.10),
+                                color: Colors.white.withValues(alpha: 0.10),
                               ),
                             ),
                             child: const Text(
@@ -153,7 +162,7 @@ class AppHeroHeader extends StatelessWidget {
                           Text(
                             subtitle,
                             style: TextStyle(
-                              color: Colors.white.withOpacity(0.88),
+                              color: Colors.white.withValues(alpha: 0.88),
                               fontSize: 13.5,
                               height: 1.45,
                             ),

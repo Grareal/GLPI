@@ -139,13 +139,6 @@ class _InventoryScreenState extends State<InventoryScreen> {
     });
   }
 
-  void _showQrScannerPlaceholder(String target) {
-    _scanQrValue(
-      title: 'Escanear QR',
-      subtitle: 'Escanea el codigo QR para completar $target.',
-    );
-  }
-
   Future<String?> _scanQrValue({
     required String title,
     required String subtitle,
@@ -237,7 +230,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
               borderRadius: BorderRadius.circular(24),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withOpacity(0.18),
+                  color: Colors.black.withValues(alpha: 0.18),
                   blurRadius: 28,
                   offset: const Offset(0, 18),
                 ),
@@ -257,7 +250,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                       end: Alignment.bottomRight,
                       colors: [
                         AppColors.primaryBlue,
-                        AppColors.secondaryBlue.withOpacity(0.92),
+                        AppColors.secondaryBlue.withValues(alpha: 0.92),
                       ],
                     ),
                   ),
@@ -267,7 +260,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                         width: 46,
                         height: 46,
                         decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.16),
+                          color: Colors.white.withValues(alpha: 0.16),
                           borderRadius: BorderRadius.circular(14),
                         ),
                         child: const Icon(Icons.edit_note_rounded, color: Colors.white),
@@ -289,7 +282,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                             Text(
                               'Actualiza la informacion principal del articulo dentro del inventario.',
                               style: TextStyle(
-                                color: Colors.white.withOpacity(0.88),
+                                color: Colors.white.withValues(alpha: 0.88),
                                 fontSize: 12,
                               ),
                             ),
@@ -485,7 +478,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                           onPressed: () {
                             if (nameController.text.isEmpty ||
                                 serialController.text.isEmpty) {
-                              ScaffoldMessenger.of(this.context).showSnackBar(
+                              ScaffoldMessenger.of(context).showSnackBar(
                                 const SnackBar(
                                   content: Text(
                                     'Completa al menos nombre y numero de serie',
@@ -576,7 +569,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
               borderRadius: BorderRadius.circular(24),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withOpacity(0.18),
+                  color: Colors.black.withValues(alpha: 0.18),
                   blurRadius: 28,
                   offset: const Offset(0, 18),
                 ),
@@ -596,7 +589,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                       end: Alignment.bottomRight,
                       colors: [
                         AppColors.primaryBlue,
-                        AppColors.secondaryBlue.withOpacity(0.92),
+                        AppColors.secondaryBlue.withValues(alpha: 0.92),
                       ],
                     ),
                   ),
@@ -606,7 +599,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                         width: 46,
                         height: 46,
                         decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.16),
+                          color: Colors.white.withValues(alpha: 0.16),
                           borderRadius: BorderRadius.circular(14),
                         ),
                         child: const Icon(
@@ -631,7 +624,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                             Text(
                               'Captura la informacion principal del articulo para integrarlo al inventario.',
                               style: TextStyle(
-                                color: Colors.white.withOpacity(0.88),
+                                color: Colors.white.withValues(alpha: 0.88),
                                 fontSize: 12,
                               ),
                             ),
@@ -826,10 +819,10 @@ class _InventoryScreenState extends State<InventoryScreen> {
                                         ? AppColors.primaryBlue
                                         : Theme.of(context)
                                             .dividerColor
-                                            .withOpacity(0.5),
+                                            .withValues(alpha: 0.5),
                                   ),
                                   color: sinFactura
-                                      ? AppColors.primaryBlue.withOpacity(0.08)
+                                      ? AppColors.primaryBlue.withValues(alpha: 0.08)
                                       : Colors.transparent,
                                 ),
                                 child: Row(
@@ -885,7 +878,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                           onPressed: () {
                             if (internalController.text.isEmpty ||
                                 serialController.text.isEmpty) {
-                              ScaffoldMessenger.of(this.context).showSnackBar(
+                              ScaffoldMessenger.of(context).showSnackBar(
                                 const SnackBar(
                                   content: Text(
                                     'Completa al menos No. Interno y No. Serie',
@@ -988,7 +981,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
           TextButton(
             onPressed: () {
               Navigator.pop(context);
-              Navigator.pushReplacementNamed(this.context, '/login');
+              Navigator.pushReplacementNamed(context, '/login');
             },
             child: const Text(
               'Cerrar Sesion',
@@ -1095,7 +1088,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                               _filterItems();
                             },
                             selectedColor:
-                                AppColors.primaryBlue.withOpacity(0.18),
+                                AppColors.primaryBlue.withValues(alpha: 0.18),
                             checkmarkColor: AppColors.primaryBlue,
                             labelStyle: TextStyle(
                               color: _selectedTipo == tipo
@@ -1108,7 +1101,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                             side: BorderSide(
                               color: _selectedTipo == tipo
                                   ? AppColors.primaryBlue
-                                  : Colors.grey.withOpacity(0.4),
+                                  : Colors.grey.withValues(alpha: 0.4),
                             ),
                           ),
                         ),
@@ -1139,7 +1132,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                               _filterItems();
                             },
                             selectedColor: _estatusChipColor(estatus)
-                                .withOpacity(0.15),
+                                .withValues(alpha: 0.15),
                             checkmarkColor: _estatusChipColor(estatus),
                             labelStyle: TextStyle(
                               color: _selectedEstatus == estatus
@@ -1152,7 +1145,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                             side: BorderSide(
                               color: _selectedEstatus == estatus
                                   ? _estatusChipColor(estatus)
-                                  : Colors.grey.withOpacity(0.4),
+                                  : Colors.grey.withValues(alpha: 0.4),
                             ),
                           ),
                         ),
@@ -1229,7 +1222,7 @@ class _FilterSectionLabel extends StatelessWidget {
       style: TextStyle(
         fontSize: 12,
         fontWeight: FontWeight.w600,
-        color: Theme.of(context).textTheme.bodySmall?.color?.withOpacity(0.7),
+        color: Theme.of(context).textTheme.bodySmall?.color?.withValues(alpha: 0.7),
         letterSpacing: 0.5,
       ),
     );
@@ -1252,20 +1245,20 @@ class _InventoryCardState extends State<_InventoryCard> {
     final normalized = status.toLowerCase();
     if (normalized == 'agotado') {
       return (
-        bg: AppColors.error.withOpacity(0.15),
+        bg: AppColors.error.withValues(alpha: 0.15),
         fg: AppColors.error,
         icon: Icons.cancel_outlined,
       );
     }
     if (normalized == 'bajo stock') {
       return (
-        bg: AppColors.warning.withOpacity(0.2),
+        bg: AppColors.warning.withValues(alpha: 0.2),
         fg: AppColors.warning,
         icon: Icons.warning_amber_outlined,
       );
     }
     return (
-      bg: AppColors.success.withOpacity(0.15),
+      bg: AppColors.success.withValues(alpha: 0.15),
       fg: AppColors.success,
       icon: Icons.check_circle_outline,
     );
@@ -1283,7 +1276,7 @@ class _InventoryCardState extends State<_InventoryCard> {
         color: Theme.of(context).cardColor,
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(isDark ? 0.24 : 0.1),
+            color: Colors.black.withValues(alpha: isDark ? 0.24 : 0.1),
             blurRadius: 12,
             offset: const Offset(0, 4),
           ),
@@ -1298,7 +1291,7 @@ class _InventoryCardState extends State<_InventoryCard> {
               height: 50,
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(14),
-                color: AppColors.primaryBlue.withOpacity(0.12),
+                color: AppColors.primaryBlue.withValues(alpha: 0.12),
               ),
               child: const Icon(
                 Icons.devices_other_outlined,
@@ -1452,13 +1445,13 @@ class _InventoryBadge extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
         color: isDark
-            ? AppColors.primaryBlue.withOpacity(0.18)
-            : AppColors.primaryBlue.withOpacity(0.08),
+            ? AppColors.primaryBlue.withValues(alpha: 0.18)
+            : AppColors.primaryBlue.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(999),
         border: Border.all(
           color: isDark
-              ? AppColors.primaryBlue.withOpacity(0.24)
-              : AppColors.primaryBlue.withOpacity(0.12),
+              ? AppColors.primaryBlue.withValues(alpha: 0.24)
+              : AppColors.primaryBlue.withValues(alpha: 0.12),
         ),
       ),
       child: Row(
@@ -1535,8 +1528,8 @@ class _InventorySectionTitle extends StatelessWidget {
           height: 42,
           decoration: BoxDecoration(
             color: isDark
-                ? AppColors.primaryBlue.withOpacity(0.18)
-                : AppColors.primaryBlue.withOpacity(0.1),
+                ? AppColors.primaryBlue.withValues(alpha: 0.18)
+                : AppColors.primaryBlue.withValues(alpha: 0.1),
             borderRadius: BorderRadius.circular(14),
           ),
           child: Icon(

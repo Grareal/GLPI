@@ -120,10 +120,10 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
                           height: 80,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            color: Colors.white.withOpacity(0.9),
+                            color: Colors.white.withValues(alpha: 0.9),
                             boxShadow: [
                               BoxShadow(
-                                color: AppColors.primaryBlue.withOpacity(0.3),
+                                color: AppColors.primaryBlue.withValues(alpha: 0.3),
                                 blurRadius: 20,
                                 offset: const Offset(0, 10),
                               ),
@@ -165,7 +165,7 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
                           Text(
                             'Inicia sesión para continuar',
                             style: TextStyle(
-                              color: Colors.white.withOpacity(0.8),
+                              color: Colors.white.withValues(alpha: 0.8),
                               fontSize: 14,
                             ),
                           ),
@@ -204,7 +204,7 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
                               child: Text(
                                 '¿Olvidaste tu contraseña?',
                                 style: TextStyle(
-                                  color: Colors.white.withOpacity(0.8),
+                                  color: Colors.white.withValues(alpha: 0.8),
                                   fontSize: 12,
                                 ),
                               ),
@@ -226,7 +226,7 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
                               Text(
                                 '¿No tienes cuenta? ',
                                 style: TextStyle(
-                                  color: Colors.white.withOpacity(0.7),
+                                  color: Colors.white.withValues(alpha: 0.7),
                                 ),
                               ),
                               TextButton(

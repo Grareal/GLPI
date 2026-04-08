@@ -80,7 +80,7 @@ class _CustomButtonState extends State<CustomButton>
             borderRadius: BorderRadius.circular(widget.borderRadius),
             boxShadow: [
               BoxShadow(
-                color: widget.backgroundColor.withOpacity(0.3),
+                color: widget.backgroundColor.withValues(alpha: 0.3),
                 blurRadius: widget.elevation,
                 offset: const Offset(0, 4),
               ),
