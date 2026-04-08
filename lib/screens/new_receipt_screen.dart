@@ -1,5 +1,8 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 
+import '../services/index.dart';
 import '../themes/app_colors.dart';
 import '../widgets/index.dart';
 
@@ -18,6 +21,7 @@ class _NewReceiptScreenState extends State<NewReceiptScreen> {
   late TextEditingController _positionController;
   late TextEditingController _departmentController;
   late TextEditingController _divisionController;
+  late TextEditingController _employeeEmailController;
   late TextEditingController _receiptDateController;
   late TextEditingController _returnDateController;
   late TextEditingController _fileController;
@@ -29,6 +33,14 @@ class _NewReceiptScreenState extends State<NewReceiptScreen> {
   String _approvedBy = 'VICTOR HERNANDEZ URBAN';
   String _site = 'Nuevo Vallarta Nayarit';
   bool _isLoading = false;
+  Uint8List? _responsibleSignature;
+  Uint8List? _preparedSignature;
+  Uint8List? _approvalSignature;
+
+  final ReceiptPdfService _receiptPdfService = ReceiptPdfService();
+  final ReceiptEmailService _receiptEmailService = ReceiptEmailService();
+  final ReceiptNotificationConfig _notificationConfig =
+      const ReceiptNotificationConfig();
 
   final List<Map<String, String>> _detailRows = [
     {
@@ -53,6 +65,7 @@ class _NewReceiptScreenState extends State<NewReceiptScreen> {
     _positionController = TextEditingController();
     _departmentController = TextEditingController();
     _divisionController = TextEditingController();
+    _employeeEmailController = TextEditingController();
     _receiptDateController = TextEditingController(text: '2026-04-06');
     _returnDateController = TextEditingController();
     _fileController = TextEditingController();
@@ -68,6 +81,7 @@ class _NewReceiptScreenState extends State<NewReceiptScreen> {
     _positionController.dispose();
     _departmentController.dispose();
     _divisionController.dispose();
+    _employeeEmailController.dispose();
     _receiptDateController.dispose();
     _returnDateController.dispose();
     _fileController.dispose();
@@ -75,17 +89,135 @@ class _NewReceiptScreenState extends State<NewReceiptScreen> {
     super.dispose();
   }
 
-  void _handleSubmit() {
-    setState(() => _isLoading = true);
-    Future.delayed(const Duration(seconds: 1), () {
-      if (!mounted) return;
-      setState(() => _isLoading = false);
+  Future<void> _handleSubmit() async {
+    FocusScope.of(context).unfocus();
+
+    if (_folioController.text.trim().isEmpty ||
+        _nameController.text.trim().isEmpty ||
+        _detailRows.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Resguardo generado exitosamente'),
+          content: Text(
+            'Completa al menos folio, nombre del colaborador y un articulo.',
+          ),
+          backgroundColor: Colors.orange,
+        ),
+      );
+      return;
+    }
+
+    setState(() => _isLoading = true);
+
+    try {
+      final pdfFile = await _receiptPdfService.generateReceiptPdf(
+        receiptData: _buildReceiptData(),
+        detailRows: _detailRows,
+        responsibleSignature: _responsibleSignature,
+        elaboratedSignature: _preparedSignature,
+        approvedSignature: _approvalSignature,
+      );
+
+      _fileController.text = pdfFile.path;
+
+      final toRecipients = _notificationConfig.buildToRecipients(
+        employeeEmail: _employeeEmailController.text,
+      );
+      final ccRecipients = _notificationConfig.buildCcRecipients();
+
+      await _receiptEmailService.composeReceiptEmail(
+        pdfFile: pdfFile,
+        to: toRecipients,
+        cc: ccRecipients,
+        subject: 'Resguardo ${_folioController.text.trim()}',
+        body: _buildEmailBody(),
+      );
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Resguardo generado y correo preparado para ${toRecipients.length} destinatario(s).',
+          ),
           backgroundColor: AppColors.success,
         ),
       );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('No fue posible generar o compartir el resguardo: $error'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
+  }
+
+  Map<String, String> _buildReceiptData() {
+    return {
+      'company': _companyController.text.trim(),
+      'employeeNumber': _employeeNumberController.text.trim(),
+      'folio': _folioController.text.trim(),
+      'employeeName': _nameController.text.trim(),
+      'position': _positionController.text.trim(),
+      'department': _departmentController.text.trim(),
+      'division': _divisionController.text.trim(),
+      'receiptDate': _receiptDateController.text.trim(),
+      'returnDate': _returnDateController.text.trim(),
+      'movementType': _movementType,
+      'loanType': _loanType,
+      'site': _site,
+      'approvedBy': _approvedBy,
+      'preparedBy': 'Departamento de T.I.',
+      'observations': _observationsController.text.trim(),
+    };
+  }
+
+  String _buildEmailBody() {
+    final employeeEmail = _employeeEmailController.text.trim();
+    final employeeLine = employeeEmail.isEmpty
+        ? 'El colaborador no cuenta con correo empresarial registrado.'
+        : 'Correo del colaborador: $employeeEmail';
+
+    return [
+      'Se adjunta el PDF del resguardo ${_folioController.text.trim()}.',
+      '',
+      'Colaborador: ${_nameController.text.trim()}',
+      'Numero de empleado: ${_employeeNumberController.text.trim()}',
+      employeeLine,
+      'Tipo de movimiento: $_movementType',
+      'Tipo de prestamo: $_loanType',
+    ].join('\n');
+  }
+
+  Future<void> _captureSignature(_SignatureSlot slot) async {
+    final bytes = await showSignaturePadDialog(
+      context,
+      title: slot.title,
+      subtitle: 'Firma directamente en la pantalla para insertarla en el PDF.',
+    );
+
+    if (!mounted || bytes == null) return;
+
+    setState(() {
+      if (slot == _SignatureSlot.responsible) {
+        _responsibleSignature = bytes;
+      } else if (slot == _SignatureSlot.prepared) {
+        _preparedSignature = bytes;
+      } else {
+        _approvalSignature = bytes;
+      }
+    });
+  }
+
+  void _clearSignatures() {
+    setState(() {
+      _responsibleSignature = null;
+      _preparedSignature = null;
+      _approvalSignature = null;
     });
   }
 
@@ -839,6 +971,13 @@ class _NewReceiptScreenState extends State<NewReceiptScreen> {
                       controller: _divisionController,
                       prefixIcon: Icons.account_tree_outlined,
                     ),
+                    CustomTextField(
+                      label: 'Correo Empresa',
+                      hint: 'correo@empresa.com',
+                      controller: _employeeEmailController,
+                      prefixIcon: Icons.alternate_email_outlined,
+                      keyboardType: TextInputType.emailAddress,
+                    ),
                     _ActionField(
                       label: 'Fecha Resguardo',
                       hint: 'Fecha Resguardo',
@@ -971,6 +1110,15 @@ class _NewReceiptScreenState extends State<NewReceiptScreen> {
                     ],
                   ),
                 ),
+                const SizedBox(height: 24),
+                _SectionTitle(
+                  title: 'Firmas digitales',
+                  subtitle:
+                      'Captura las firmas en pantalla y se insertaran en el PDF final.',
+                  icon: Icons.draw_outlined,
+                ),
+                const SizedBox(height: 18),
+                _buildSignatureSection(),
                 const SizedBox(height: 24),
                 _SectionTitle(
                   title: 'Detalle del resguardo',
@@ -1152,6 +1300,139 @@ class _NewReceiptScreenState extends State<NewReceiptScreen> {
     if (columns == 1) return maxWidth;
     if (columns == 2) return (maxWidth - 18) / 2;
     return (maxWidth - 36) / 3;
+  }
+
+  Widget _buildSignatureSection() {
+    return Column(
+      children: [
+        _buildResponsiveFields(
+          children: [
+            _SignatureCaptureCard(
+              title: 'Responsable',
+              subtitle: 'Firma del colaborador que recibe el equipo.',
+              hasSignature: _responsibleSignature != null,
+              onTap: () => _captureSignature(_SignatureSlot.responsible),
+            ),
+            _SignatureCaptureCard(
+              title: 'Elaboro',
+              subtitle: 'Firma del area que emite el resguardo.',
+              hasSignature: _preparedSignature != null,
+              onTap: () => _captureSignature(_SignatureSlot.prepared),
+            ),
+            _SignatureCaptureCard(
+              title: 'Vo.Bo.',
+              subtitle: 'Autorizacion del responsable del area.',
+              hasSignature: _approvalSignature != null,
+              onTap: () => _captureSignature(_SignatureSlot.approval),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        Align(
+          alignment: Alignment.centerRight,
+          child: OutlinedButton.icon(
+            onPressed: _clearSignatures,
+            icon: const Icon(Icons.restart_alt_outlined),
+            label: const Text('Limpiar firmas'),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+enum _SignatureSlot {
+  responsible('Firma del responsable'),
+  prepared('Firma de quien elabora'),
+  approval('Firma de Vo.Bo.');
+
+  const _SignatureSlot(this.title);
+
+  final String title;
+}
+
+class _SignatureCaptureCard extends StatelessWidget {
+  const _SignatureCaptureCard({
+    required this.title,
+    required this.subtitle,
+    required this.hasSignature,
+    required this.onTap,
+  });
+
+  final String title;
+  final String subtitle;
+  final bool hasSignature;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final accent = hasSignature ? AppColors.success : AppColors.primaryBlue;
+
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(18),
+      child: Ink(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: isDark ? const Color(0xFF121A27) : Colors.grey[50],
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: accent.withOpacity(0.28)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: accent.withOpacity(0.12),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(Icons.draw_outlined, color: accent),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    title,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.bold,
+                      color: Theme.of(context).textTheme.titleMedium?.color,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Text(
+              subtitle,
+              style: TextStyle(
+                fontSize: 12,
+                color: Theme.of(context).textTheme.bodyMedium?.color,
+                height: 1.45,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              hasSignature ? 'Firma capturada' : 'Pendiente de capturar',
+              style: TextStyle(
+                color: accent,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: onTap,
+              icon: const Icon(Icons.border_color_outlined),
+              label: Text(hasSignature ? 'Volver a firmar' : 'Capturar firma'),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 
