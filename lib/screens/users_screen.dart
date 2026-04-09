@@ -50,7 +50,7 @@ class _UsersScreenState extends State<UsersScreen> {
           'fechaDevolucion': '30/12/2026',
           'tipoPrestamo': 'Temporal',
           'usuarioAlta': 'Soporte Sistemas',
-        }
+        },
       ],
     },
     {
@@ -75,7 +75,7 @@ class _UsersScreenState extends State<UsersScreen> {
           'fechaDevolucion': 'N/A',
           'tipoPrestamo': 'Permanente',
           'usuarioAlta': 'Capital Humano',
-        }
+        },
       ],
     },
     {
@@ -115,7 +115,7 @@ class _UsersScreenState extends State<UsersScreen> {
           'fechaDevolucion': '20/03/2024',
           'tipoPrestamo': 'Temporal',
           'usuarioAlta': 'Operaciones',
-        }
+        },
       ],
     },
   ];
@@ -203,20 +203,18 @@ class _UsersScreenState extends State<UsersScreen> {
                   icon: Icons.people_alt_outlined,
                 ),
                 const SizedBox(height: 16),
-                Wrap(
-                  spacing: 10,
-                  runSpacing: 10,
+                AppHeaderBadgeWrap(
                   children: [
-                    _UsersBadge(
+                    AppHeaderBadge(
                       icon: Icons.people_outline,
                       label: '${users.length} usuarios',
                     ),
-                    _UsersBadge(
+                    AppHeaderBadge(
                       icon: Icons.assignment_outlined,
                       label:
                           '${users.fold<int>(0, (sum, u) => sum + (u['receipts'] as List).length)} resguardos',
                     ),
-                    _UsersBadge(
+                    AppHeaderBadge(
                       icon: Icons.domain_outlined,
                       label:
                           '${users.map((u) => u['socialReason']).toSet().length} empresas',
@@ -251,7 +249,9 @@ class _UsersScreenState extends State<UsersScreen> {
                         Text(
                           'No se encontraron usuarios',
                           style: TextStyle(
-                            color: Theme.of(context).textTheme.bodyMedium?.color,
+                            color: Theme.of(
+                              context,
+                            ).textTheme.bodyMedium?.color,
                             fontSize: 16,
                             fontWeight: FontWeight.w600,
                           ),
@@ -282,46 +282,6 @@ class _UsersScreenState extends State<UsersScreen> {
         onPressed: () => Navigator.pushNamed(context, '/new_user'),
         backgroundColor: AppColors.primaryBlue,
         child: const Icon(Icons.add),
-      ),
-    );
-  }
-}
-
-class _UsersBadge extends StatelessWidget {
-  final IconData icon;
-  final String label;
-
-  const _UsersBadge({required this.icon, required this.label});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-      decoration: BoxDecoration(
-        color: AppColors.primaryBlue,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.primaryBlue.withValues(alpha: 0.35),
-            blurRadius: 6,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, color: Colors.white, size: 15),
-          const SizedBox(width: 6),
-          Text(
-            label,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -358,7 +318,8 @@ class _UserCardState extends State<_UserCard> {
           child: Container(
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(24),
-              color: Theme.of(dialogContext).dialogTheme.backgroundColor ??
+              color:
+                  Theme.of(dialogContext).dialogTheme.backgroundColor ??
                   Theme.of(dialogContext).cardColor,
               boxShadow: [
                 BoxShadow(
@@ -537,7 +498,9 @@ class _UserCardState extends State<_UserCard> {
                           style: OutlinedButton.styleFrom(
                             padding: const EdgeInsets.symmetric(vertical: 14),
                             side: BorderSide(
-                              color: AppColors.primaryBlue.withValues(alpha: 0.35),
+                              color: AppColors.primaryBlue.withValues(
+                                alpha: 0.35,
+                              ),
                             ),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(14),
@@ -611,7 +574,8 @@ class _UserCardState extends State<_UserCard> {
           child: Container(
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(24),
-              color: Theme.of(dialogContext).dialogTheme.backgroundColor ??
+              color:
+                  Theme.of(dialogContext).dialogTheme.backgroundColor ??
                   Theme.of(dialogContext).cardColor,
               boxShadow: [
                 BoxShadow(
@@ -646,7 +610,10 @@ class _UserCardState extends State<_UserCard> {
                           color: Colors.white.withValues(alpha: 0.16),
                           borderRadius: BorderRadius.circular(14),
                         ),
-                        child: const Icon(Icons.edit_note_rounded, color: Colors.white),
+                        child: const Icon(
+                          Icons.edit_note_rounded,
+                          color: Colors.white,
+                        ),
                       ),
                       const SizedBox(width: 14),
                       Expanded(
@@ -846,17 +813,11 @@ class _UserCardState extends State<_UserCard> {
                 shape: BoxShape.circle,
                 color: AppColors.primaryBlue.withValues(alpha: 0.2),
               ),
-              child: const Icon(
-                Icons.person,
-                color: AppColors.primaryBlue,
-              ),
+              child: const Icon(Icons.person, color: AppColors.primaryBlue),
             ),
             title: Text(
               widget.user['name'],
-              style: const TextStyle(
-                fontWeight: FontWeight.bold,
-                fontSize: 14,
-              ),
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
             ),
             subtitle: Text(
               widget.user['id'],
@@ -866,9 +827,7 @@ class _UserCardState extends State<_UserCard> {
               ),
             ),
             trailing: IconButton(
-              icon: Icon(
-                _isExpanded ? Icons.expand_less : Icons.expand_more,
-              ),
+              icon: Icon(_isExpanded ? Icons.expand_less : Icons.expand_more),
               onPressed: () {
                 setState(() => _isExpanded = !_isExpanded);
               },
@@ -923,7 +882,9 @@ class _UserCardState extends State<_UserCard> {
                               ? const Color(0xFF111826)
                               : Colors.grey[100],
                           border: Border.all(
-                            color: AppColors.primaryBlue.withValues(alpha: 0.08),
+                            color: AppColors.primaryBlue.withValues(
+                              alpha: 0.08,
+                            ),
                           ),
                         ),
                         child: Column(
@@ -942,15 +903,20 @@ class _UserCardState extends State<_UserCard> {
                                         style: TextStyle(
                                           fontSize: 12,
                                           fontWeight: FontWeight.bold,
-                                          color: Theme.of(context).textTheme.bodyMedium?.color,
+                                          color: Theme.of(
+                                            context,
+                                          ).textTheme.bodyMedium?.color,
                                         ),
                                       ),
                                       const SizedBox(height: 4),
                                       Text(
-                                        receipt['descripcion']?.toString() ?? '',
+                                        receipt['descripcion']?.toString() ??
+                                            '',
                                         style: TextStyle(
                                           fontSize: 11,
-                                          color: Theme.of(context).textTheme.bodySmall?.color,
+                                          color: Theme.of(
+                                            context,
+                                          ).textTheme.bodySmall?.color,
                                         ),
                                       ),
                                     ],
@@ -977,7 +943,8 @@ class _UserCardState extends State<_UserCard> {
                                 ),
                                 _ReceiptMetaItem(
                                   label: 'Fecha',
-                                  value: receipt['fechaResguardo']?.toString() ??
+                                  value:
+                                      receipt['fechaResguardo']?.toString() ??
                                       '',
                                 ),
                               ],
@@ -1098,10 +1065,7 @@ class _ReceiptMetaItem extends StatelessWidget {
   final String label;
   final String value;
 
-  const _ReceiptMetaItem({
-    required this.label,
-    required this.value,
-  });
+  const _ReceiptMetaItem({required this.label, required this.value});
 
   @override
   Widget build(BuildContext context) {

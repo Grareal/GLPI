@@ -271,7 +271,9 @@ class _NewReceiptScreenState extends State<NewReceiptScreen> {
       text: item['descripcion'] ?? '',
     );
     final serieController = TextEditingController(text: item['serie'] ?? '');
-    final internoController = TextEditingController(text: item['interno'] ?? '');
+    final internoController = TextEditingController(
+      text: item['interno'] ?? '',
+    );
     final ubicacionController = TextEditingController(
       text: item['ubicacion'] ?? '',
     );
@@ -291,7 +293,8 @@ class _NewReceiptScreenState extends State<NewReceiptScreen> {
           constraints: const BoxConstraints(maxWidth: 720, maxHeight: 700),
           child: Container(
             decoration: BoxDecoration(
-              color: Theme.of(dialogContext).dialogTheme.backgroundColor ??
+              color:
+                  Theme.of(dialogContext).dialogTheme.backgroundColor ??
                   Theme.of(dialogContext).cardColor,
               borderRadius: BorderRadius.circular(24),
               boxShadow: [
@@ -497,9 +500,13 @@ class _NewReceiptScreenState extends State<NewReceiptScreen> {
               backgroundColor: Colors.transparent,
               insetPadding: const EdgeInsets.all(20),
               child: Container(
-                constraints: const BoxConstraints(maxWidth: 760, maxHeight: 620),
+                constraints: const BoxConstraints(
+                  maxWidth: 760,
+                  maxHeight: 620,
+                ),
                 decoration: BoxDecoration(
-                  color: Theme.of(context).dialogTheme.backgroundColor ??
+                  color:
+                      Theme.of(context).dialogTheme.backgroundColor ??
                       Theme.of(context).cardColor,
                   borderRadius: BorderRadius.circular(24),
                   boxShadow: [
@@ -583,12 +590,15 @@ class _NewReceiptScreenState extends State<NewReceiptScreen> {
                               padding: const EdgeInsets.all(6),
                               decoration: BoxDecoration(
                                 color:
-                                    Theme.of(context).brightness == Brightness.dark
-                                        ? const Color(0xFF111826)
-                                        : Colors.grey[100],
+                                    Theme.of(context).brightness ==
+                                        Brightness.dark
+                                    ? const Color(0xFF111826)
+                                    : Colors.grey[100],
                                 borderRadius: BorderRadius.circular(14),
                                 border: Border.all(
-                                  color: AppColors.primaryBlue.withValues(alpha: 0.08),
+                                  color: AppColors.primaryBlue.withValues(
+                                    alpha: 0.08,
+                                  ),
                                 ),
                               ),
                               child: Row(
@@ -635,12 +645,15 @@ class _NewReceiptScreenState extends State<NewReceiptScreen> {
                               padding: const EdgeInsets.all(18),
                               decoration: BoxDecoration(
                                 color:
-                                    Theme.of(context).brightness == Brightness.dark
-                                        ? const Color(0xFF111826)
-                                        : Colors.grey[50],
+                                    Theme.of(context).brightness ==
+                                        Brightness.dark
+                                    ? const Color(0xFF111826)
+                                    : Colors.grey[50],
                                 borderRadius: BorderRadius.circular(18),
                                 border: Border.all(
-                                  color: AppColors.primaryBlue.withValues(alpha: 0.08),
+                                  color: AppColors.primaryBlue.withValues(
+                                    alpha: 0.08,
+                                  ),
                                 ),
                               ),
                               child: LayoutBuilder(
@@ -671,20 +684,21 @@ class _NewReceiptScreenState extends State<NewReceiptScreen> {
                                           label: 'Buscar articulo',
                                           hint: 'Articulo',
                                           controller: searchController,
-                                          prefixIcon: Icons.inventory_2_outlined,
+                                          prefixIcon:
+                                              Icons.inventory_2_outlined,
                                           iconButton: Icons.search,
                                           trailingIcon:
                                               selectedCriteria == 'No. Serie'
-                                                  ? Icons.camera_alt_outlined
-                                                  : null,
+                                              ? Icons.camera_alt_outlined
+                                              : null,
                                           onTrailingIconPressed:
                                               selectedCriteria == 'No. Serie'
-                                                  ? () {
-                                                      _scanArticleQr(
-                                                        searchController,
-                                                      );
-                                                    }
-                                                  : null,
+                                              ? () {
+                                                  _scanArticleQr(
+                                                    searchController,
+                                                  );
+                                                }
+                                              : null,
                                           onIconPressed: () {},
                                         ),
                                       ],
@@ -692,7 +706,8 @@ class _NewReceiptScreenState extends State<NewReceiptScreen> {
                                   }
 
                                   return Row(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       Expanded(
                                         child: _SelectField(
@@ -720,20 +735,21 @@ class _NewReceiptScreenState extends State<NewReceiptScreen> {
                                           label: 'Buscar articulo',
                                           hint: 'Articulo',
                                           controller: searchController,
-                                          prefixIcon: Icons.inventory_2_outlined,
+                                          prefixIcon:
+                                              Icons.inventory_2_outlined,
                                           iconButton: Icons.search,
                                           trailingIcon:
                                               selectedCriteria == 'No. Serie'
-                                                  ? Icons.camera_alt_outlined
-                                                  : null,
+                                              ? Icons.camera_alt_outlined
+                                              : null,
                                           onTrailingIconPressed:
                                               selectedCriteria == 'No. Serie'
-                                                  ? () {
-                                                      _scanArticleQr(
-                                                        searchController,
-                                                      );
-                                                    }
-                                                  : null,
+                                              ? () {
+                                                  _scanArticleQr(
+                                                    searchController,
+                                                  );
+                                                }
+                                              : null,
                                           onIconPressed: () {},
                                         ),
                                       ),
@@ -748,7 +764,9 @@ class _NewReceiptScreenState extends State<NewReceiptScreen> {
                                 color: Theme.of(context).cardColor,
                                 borderRadius: BorderRadius.circular(18),
                                 border: Border.all(
-                                  color: AppColors.primaryBlue.withValues(alpha: 0.08),
+                                  color: AppColors.primaryBlue.withValues(
+                                    alpha: 0.08,
+                                  ),
                                 ),
                               ),
                               child: Column(
@@ -756,7 +774,8 @@ class _NewReceiptScreenState extends State<NewReceiptScreen> {
                                   Container(
                                     padding: const EdgeInsets.all(16),
                                     decoration: BoxDecoration(
-                                      color: Theme.of(context).brightness ==
+                                      color:
+                                          Theme.of(context).brightness ==
                                               Brightness.dark
                                           ? const Color(0xFF121A27)
                                           : Colors.grey[50],
@@ -772,20 +791,18 @@ class _NewReceiptScreenState extends State<NewReceiptScreen> {
                                             style: TextStyle(
                                               fontWeight: FontWeight.bold,
                                               fontSize: 14,
-                                              color: Theme.of(context)
-                                                  .textTheme
-                                                  .titleLarge
-                                                  ?.color,
+                                              color: Theme.of(
+                                                context,
+                                              ).textTheme.titleLarge?.color,
                                             ),
                                           ),
                                         ),
                                         Text(
                                           '1 articulo encontrado',
                                           style: TextStyle(
-                                            color: Theme.of(context)
-                                                .textTheme
-                                                .bodyMedium
-                                                ?.color,
+                                            color: Theme.of(
+                                              context,
+                                            ).textTheme.bodyMedium?.color,
                                             fontSize: 12,
                                           ),
                                         ),
@@ -868,386 +885,415 @@ class _NewReceiptScreenState extends State<NewReceiptScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Nuevo Resguardo'),
-      ),
+      appBar: AppBar(title: const Text('Nuevo Resguardo')),
       body: AnimatedBackground(
         child: SingleChildScrollView(
           physics: const BouncingScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
-          child: Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: Theme.of(context).cardColor,
-              borderRadius: BorderRadius.circular(24),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 
-                    Theme.of(context).brightness == Brightness.dark ? 0.24 : 0.12,
-                  ),
-                  blurRadius: 18,
-                  offset: const Offset(0, 8),
-                ),
-              ],
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _buildTopBanner(),
-                const SizedBox(height: 16),
-                _buildBadgeRow(),
-                const SizedBox(height: 24),
-                _SectionTitle(
-                  title: 'Datos de resguardo',
-                  subtitle:
-                      'Relaciona empresa, empleado y folio para generar el documento.',
-                  icon: Icons.assignment_outlined,
-                ),
-                const SizedBox(height: 18),
-                _buildResponsiveFields(
-                  children: [
-                    _ActionField(
-                      label: 'Empresa',
-                      hint: 'Empresa',
-                      controller: _companyController,
-                      prefixIcon: Icons.domain,
-                      buttonLabel: 'Nuevo',
-                      onButtonPressed: () {},
-                    ),
-                    _ActionField(
-                      label: 'No. Empleado',
-                      hint: 'No. Empleado',
-                      controller: _employeeNumberController,
-                      prefixIcon: Icons.badge_outlined,
-                      iconButton: Icons.search,
-                      onIconPressed: () {},
-                    ),
-                    _ActionField(
-                      label: 'Folio Resguardo',
-                      hint: 'Folio Resguardo',
-                      controller: _folioController,
-                      prefixIcon: Icons.receipt_long_outlined,
-                      iconButton: Icons.search,
-                      trailingIcon: Icons.keyboard_arrow_down,
-                      onIconPressed: () {},
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _buildTopBanner(),
+              const SizedBox(height: 16),
+              _buildBadgeRow(),
+              const SizedBox(height: 24),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).cardColor,
+                  borderRadius: BorderRadius.circular(24),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(
+                        alpha: Theme.of(context).brightness == Brightness.dark
+                            ? 0.24
+                            : 0.12,
+                      ),
+                      blurRadius: 18,
+                      offset: const Offset(0, 8),
                     ),
                   ],
                 ),
-                const SizedBox(height: 24),
-                const Divider(height: 1),
-                const SizedBox(height: 24),
-                _SectionTitle(
-                  title: 'Informacion del colaborador',
-                  subtitle:
-                      'Captura el detalle general del usuario y las condiciones del prestamo.',
-                  icon: Icons.person_outline_rounded,
-                ),
-                const SizedBox(height: 18),
-                _buildResponsiveFields(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    CustomTextField(
-                      label: 'Nombre',
-                      hint: 'Nombre Empleado',
-                      controller: _nameController,
-                      prefixIcon: Icons.person,
+                    _SectionTitle(
+                      title: 'Datos de resguardo',
+                      subtitle:
+                          'Relaciona empresa, empleado y folio para generar el documento.',
+                      icon: Icons.assignment_outlined,
                     ),
-                    CustomTextField(
-                      label: 'Puesto',
-                      hint: 'Puesto',
-                      controller: _positionController,
-                      prefixIcon: Icons.work_outline,
-                    ),
-                    CustomTextField(
-                      label: 'Departamento',
-                      hint: 'Departamento',
-                      controller: _departmentController,
-                      prefixIcon: Icons.apartment,
-                    ),
-                    CustomTextField(
-                      label: 'Division',
-                      hint: 'Division',
-                      controller: _divisionController,
-                      prefixIcon: Icons.account_tree_outlined,
-                    ),
-                    CustomTextField(
-                      label: 'Correo Empresa',
-                      hint: 'correo@empresa.com',
-                      controller: _employeeEmailController,
-                      prefixIcon: Icons.alternate_email_outlined,
-                      keyboardType: TextInputType.emailAddress,
-                    ),
-                    _ActionField(
-                      label: 'Fecha Resguardo',
-                      hint: 'Fecha Resguardo',
-                      controller: _receiptDateController,
-                      prefixIcon: Icons.event_outlined,
-                      iconButton: Icons.calendar_month_outlined,
-                      onIconPressed: () {},
-                    ),
-                    _SelectField(
-                      label: 'Tipo Movimiento',
-                      value: _movementType,
-                      icon: Icons.sync_alt_outlined,
-                      items: const ['Asignacion', 'Prestamo', 'Devolucion'],
-                      onChanged: (value) {
-                        if (value != null) setState(() => _movementType = value);
-                      },
-                    ),
-                    _ActionField(
-                      label: 'Fecha Devolucion',
-                      hint: 'Fecha Devolucion',
-                      controller: _returnDateController,
-                      prefixIcon: Icons.event_busy_outlined,
-                      iconButton: Icons.calendar_month_outlined,
-                      onIconPressed: () {},
-                    ),
-                    _SelectField(
-                      label: 'Tipo Prestamo',
-                      value: _loanType,
-                      icon: Icons.swap_horiz_outlined,
-                      items: const ['Interno', 'Temporal', 'Externo'],
-                      onChanged: (value) {
-                        if (value != null) setState(() => _loanType = value);
-                      },
-                    ),
-                    _SelectField(
-                      label: 'Ubicacion',
-                      value: _location,
-                      icon: Icons.place_outlined,
-                      items: const [
-                        'CAMPO DE GOLF',
-                        'OFICINA CENTRAL',
-                        'ALMACEN',
-                      ],
-                      onChanged: (value) {
-                        if (value != null) setState(() => _location = value);
-                      },
-                    ),
-                    CustomTextField(
-                      label: 'Observaciones Resguardo',
-                      hint: 'Observaciones Resguardo',
-                      controller: _observationsController,
-                      prefixIcon: Icons.sticky_note_2_outlined,
-                      lines: 3,
-                    ),
-                    Column(
+                    const SizedBox(height: 18),
+                    _buildResponsiveFields(
                       children: [
-                        _SelectField(
-                          label: 'Vo.Bo',
-                          value: _approvedBy,
-                          icon: Icons.verified_user_outlined,
-                          items: const [
-                            'VICTOR HERNANDEZ URBAN',
-                            'JOSE DIAZ',
-                            'MARIA LOPEZ',
-                          ],
-                          onChanged: (value) {
-                            if (value != null) setState(() => _approvedBy = value);
-                          },
+                        _ActionField(
+                          label: 'Empresa',
+                          hint: 'Empresa',
+                          controller: _companyController,
+                          prefixIcon: Icons.domain,
+                          buttonLabel: 'Nuevo',
+                          onButtonPressed: () {},
                         ),
-                        const SizedBox(height: 16),
-                        _SelectField(
-                          label: 'Plaza',
-                          value: _site,
-                          icon: Icons.location_city_outlined,
-                          items: const [
-                            'Nuevo Vallarta Nayarit',
-                            'Puerto Vallarta',
-                            'Guadalajara',
-                          ],
-                          onChanged: (value) {
-                            if (value != null) setState(() => _site = value);
-                          },
+                        _ActionField(
+                          label: 'No. Empleado',
+                          hint: 'No. Empleado',
+                          controller: _employeeNumberController,
+                          prefixIcon: Icons.badge_outlined,
+                          iconButton: Icons.search,
+                          onIconPressed: () {},
+                        ),
+                        _ActionField(
+                          label: 'Folio Resguardo',
+                          hint: 'Folio Resguardo',
+                          controller: _folioController,
+                          prefixIcon: Icons.receipt_long_outlined,
+                          iconButton: Icons.search,
+                          trailingIcon: Icons.keyboard_arrow_down,
+                          onIconPressed: () {},
                         ),
                       ],
                     ),
-                  ],
-                ),
-                const SizedBox(height: 24),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).brightness == Brightness.dark
-                        ? AppColors.primaryBlue.withValues(alpha: 0.14)
-                        : AppColors.primaryBlue.withValues(alpha: 0.06),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: Theme.of(context).brightness == Brightness.dark
-                          ? AppColors.primaryBlue.withValues(alpha: 0.24)
-                          : AppColors.primaryBlue.withValues(alpha: 0.12),
+                    const SizedBox(height: 24),
+                    const Divider(height: 1),
+                    const SizedBox(height: 24),
+                    _SectionTitle(
+                      title: 'Informacion del colaborador',
+                      subtitle:
+                          'Captura el detalle general del usuario y las condiciones del prestamo.',
+                      icon: Icons.person_outline_rounded,
                     ),
-                  ),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        width: 38,
-                        height: 38,
-                        decoration: BoxDecoration(
-                          color: AppColors.primaryBlue.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(12),
+                    const SizedBox(height: 18),
+                    _buildResponsiveFields(
+                      children: [
+                        CustomTextField(
+                          label: 'Nombre',
+                          hint: 'Nombre Empleado',
+                          controller: _nameController,
+                          prefixIcon: Icons.person,
                         ),
-                        child: const Icon(
-                          Icons.info_outline,
-                          color: AppColors.primaryBlue,
-                          size: 20,
+                        CustomTextField(
+                          label: 'Puesto',
+                          hint: 'Puesto',
+                          controller: _positionController,
+                          prefixIcon: Icons.work_outline,
+                        ),
+                        CustomTextField(
+                          label: 'Departamento',
+                          hint: 'Departamento',
+                          controller: _departmentController,
+                          prefixIcon: Icons.apartment,
+                        ),
+                        CustomTextField(
+                          label: 'Division',
+                          hint: 'Division',
+                          controller: _divisionController,
+                          prefixIcon: Icons.account_tree_outlined,
+                        ),
+                        CustomTextField(
+                          label: 'Correo Empresa',
+                          hint: 'correo@empresa.com',
+                          controller: _employeeEmailController,
+                          prefixIcon: Icons.alternate_email_outlined,
+                          keyboardType: TextInputType.emailAddress,
+                        ),
+                        _ActionField(
+                          label: 'Fecha Resguardo',
+                          hint: 'Fecha Resguardo',
+                          controller: _receiptDateController,
+                          prefixIcon: Icons.event_outlined,
+                          iconButton: Icons.calendar_month_outlined,
+                          onIconPressed: () {},
+                        ),
+                        _SelectField(
+                          label: 'Tipo Movimiento',
+                          value: _movementType,
+                          icon: Icons.sync_alt_outlined,
+                          items: const ['Asignacion', 'Prestamo', 'Devolucion'],
+                          onChanged: (value) {
+                            if (value != null) {
+                              setState(() => _movementType = value);
+                            }
+                          },
+                        ),
+                        _ActionField(
+                          label: 'Fecha Devolucion',
+                          hint: 'Fecha Devolucion',
+                          controller: _returnDateController,
+                          prefixIcon: Icons.event_busy_outlined,
+                          iconButton: Icons.calendar_month_outlined,
+                          onIconPressed: () {},
+                        ),
+                        _SelectField(
+                          label: 'Tipo Prestamo',
+                          value: _loanType,
+                          icon: Icons.swap_horiz_outlined,
+                          items: const ['Interno', 'Temporal', 'Externo'],
+                          onChanged: (value) {
+                            if (value != null) {
+                              setState(() => _loanType = value);
+                            }
+                          },
+                        ),
+                        _SelectField(
+                          label: 'Ubicacion',
+                          value: _location,
+                          icon: Icons.place_outlined,
+                          items: const [
+                            'CAMPO DE GOLF',
+                            'OFICINA CENTRAL',
+                            'ALMACEN',
+                          ],
+                          onChanged: (value) {
+                            if (value != null) {
+                              setState(() => _location = value);
+                            }
+                          },
+                        ),
+                        CustomTextField(
+                          label: 'Observaciones Resguardo',
+                          hint: 'Observaciones Resguardo',
+                          controller: _observationsController,
+                          prefixIcon: Icons.sticky_note_2_outlined,
+                          lines: 3,
+                        ),
+                        Column(
+                          children: [
+                            _SelectField(
+                              label: 'Vo.Bo',
+                              value: _approvedBy,
+                              icon: Icons.verified_user_outlined,
+                              items: const [
+                                'VICTOR HERNANDEZ URBAN',
+                                'JOSE DIAZ',
+                                'MARIA LOPEZ',
+                              ],
+                              onChanged: (value) {
+                                if (value != null) {
+                                  setState(() => _approvedBy = value);
+                                }
+                              },
+                            ),
+                            const SizedBox(height: 16),
+                            _SelectField(
+                              label: 'Plaza',
+                              value: _site,
+                              icon: Icons.location_city_outlined,
+                              items: const [
+                                'Nuevo Vallarta Nayarit',
+                                'Puerto Vallarta',
+                                'Guadalajara',
+                              ],
+                              onChanged: (value) {
+                                if (value != null) {
+                                  setState(() => _site = value);
+                                }
+                              },
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 24),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).brightness == Brightness.dark
+                            ? AppColors.primaryBlue.withValues(alpha: 0.14)
+                            : AppColors.primaryBlue.withValues(alpha: 0.06),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: Theme.of(context).brightness == Brightness.dark
+                              ? AppColors.primaryBlue.withValues(alpha: 0.24)
+                              : AppColors.primaryBlue.withValues(alpha: 0.12),
                         ),
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          'Usa esta pantalla para generar el resguardo y despues agregar el detalle de articulos asignados.',
-                          style: TextStyle(
-                            color: Theme.of(context).textTheme.bodyMedium?.color,
-                            fontSize: 12,
-                            height: 1.45,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 24),
-                _SectionTitle(
-                  title: 'Firmas digitales',
-                  subtitle:
-                      'Captura las firmas en pantalla y se insertaran en el PDF final.',
-                  icon: Icons.draw_outlined,
-                ),
-                const SizedBox(height: 18),
-                _buildSignatureSection(),
-                const SizedBox(height: 24),
-                _SectionTitle(
-                  title: 'Detalle del resguardo',
-                  subtitle:
-                      'Aqui puedes visualizar los articulos agregados al documento.',
-                  icon: Icons.inventory_2_outlined,
-                ),
-                const SizedBox(height: 18),
-                LayoutBuilder(
-                  builder: (context, constraints) {
-                    final stacked = constraints.maxWidth < 430;
-                    if (stacked) {
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          CustomButton(
-                            label: 'Buscar y anadir articulo',
-                            onPressed: _showArticleSearchModal,
-                            icon: Icons.add_box_outlined,
-                            borderRadius: 14,
-                          ),
-                          const SizedBox(height: 12),
-                          OutlinedButton.icon(
-                            onPressed: () {},
-                            style: OutlinedButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(vertical: 16),
-                              side: BorderSide(
-                                color: AppColors.primaryBlue.withValues(alpha: 0.22),
+                          Container(
+                            width: 38,
+                            height: 38,
+                            decoration: BoxDecoration(
+                              color: AppColors.primaryBlue.withValues(
+                                alpha: 0.12,
                               ),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: const Icon(
+                              Icons.info_outline,
+                              color: AppColors.primaryBlue,
+                              size: 20,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              'Usa esta pantalla para generar el resguardo y despues agregar el detalle de articulos asignados.',
+                              style: TextStyle(
+                                color: Theme.of(
+                                  context,
+                                ).textTheme.bodyMedium?.color,
+                                fontSize: 12,
+                                height: 1.45,
                               ),
                             ),
-                            icon: const Icon(Icons.cleaning_services_outlined),
-                            label: const Text('Limpiar'),
                           ),
                         ],
-                      );
-                    }
-
-                    return Row(
-                      children: [
-                    Expanded(
-                      child: CustomButton(
-                        label: 'Buscar y anadir articulo',
-                        onPressed: _showArticleSearchModal,
-                        icon: Icons.add_box_outlined,
-                        borderRadius: 14,
                       ),
-                        ),
-                        const SizedBox(width: 12),
-                        SizedBox(
-                          width: 130,
-                          child: OutlinedButton.icon(
-                            onPressed: () {},
-                            icon: const Icon(Icons.cleaning_services_outlined),
-                            label: const Text('Limpiar'),
-                          ),
-                        ),
-                      ],
-                    );
-                  },
-                ),
-                const SizedBox(height: 16),
-                ..._detailRows.asMap().entries.map(
+                    ),
+                    const SizedBox(height: 24),
+                    _SectionTitle(
+                      title: 'Firmas digitales',
+                      subtitle:
+                          'Captura las firmas en pantalla y se insertaran en el PDF final.',
+                      icon: Icons.draw_outlined,
+                    ),
+                    const SizedBox(height: 18),
+                    _buildSignatureSection(),
+                    const SizedBox(height: 24),
+                    _SectionTitle(
+                      title: 'Detalle del resguardo',
+                      subtitle:
+                          'Aqui puedes visualizar los articulos agregados al documento.',
+                      icon: Icons.inventory_2_outlined,
+                    ),
+                    const SizedBox(height: 18),
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final stacked = constraints.maxWidth < 430;
+                        if (stacked) {
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              CustomButton(
+                                label: 'Buscar y anadir articulo',
+                                onPressed: _showArticleSearchModal,
+                                icon: Icons.add_box_outlined,
+                                borderRadius: 14,
+                              ),
+                              const SizedBox(height: 12),
+                              OutlinedButton.icon(
+                                onPressed: () {},
+                                style: OutlinedButton.styleFrom(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 16,
+                                  ),
+                                  side: BorderSide(
+                                    color: AppColors.primaryBlue.withValues(
+                                      alpha: 0.22,
+                                    ),
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(14),
+                                  ),
+                                ),
+                                icon: const Icon(
+                                  Icons.cleaning_services_outlined,
+                                ),
+                                label: const Text('Limpiar'),
+                              ),
+                            ],
+                          );
+                        }
+
+                        return Row(
+                          children: [
+                            Expanded(
+                              child: CustomButton(
+                                label: 'Buscar y anadir articulo',
+                                onPressed: _showArticleSearchModal,
+                                icon: Icons.add_box_outlined,
+                                borderRadius: 14,
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            SizedBox(
+                              width: 130,
+                              child: OutlinedButton.icon(
+                                onPressed: () {},
+                                icon: const Icon(
+                                  Icons.cleaning_services_outlined,
+                                ),
+                                label: const Text('Limpiar'),
+                              ),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 16),
+                    ..._detailRows.asMap().entries.map(
                       (entry) => _ReceiptDetailCard(
                         item: entry.value,
                         onEdit: () => _showEditArticleModal(entry.key),
                       ),
                     ),
-                const SizedBox(height: 24),
-                _ActionField(
-                  label: 'Archivo Resguardo',
-                  hint: 'Archivo Resguardo',
-                  controller: _fileController,
-                  prefixIcon: Icons.attach_file,
-                  buttonLabel: 'Examinar',
-                  onButtonPressed: () {},
-                ),
-                const SizedBox(height: 20),
-                LayoutBuilder(
-                  builder: (context, constraints) {
-                    final stacked = constraints.maxWidth < 560;
-                    if (stacked) {
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          OutlinedButton(
-                            onPressed:
-                                _isLoading ? null : () => Navigator.pop(context),
-                            child: const Text('Cancelar resguardo'),
-                          ),
-                          const SizedBox(height: 12),
-                          CustomButton(
-                            label: 'Generar resguardo',
-                            onPressed: _handleSubmit,
-                            isLoading: _isLoading,
-                            icon: Icons.save_outlined,
-                            borderRadius: 14,
-                          ),
-                        ],
-                      );
-                    }
+                    const SizedBox(height: 24),
+                    _ActionField(
+                      label: 'Archivo Resguardo',
+                      hint: 'Archivo Resguardo',
+                      controller: _fileController,
+                      prefixIcon: Icons.attach_file,
+                      buttonLabel: 'Examinar',
+                      onButtonPressed: () {},
+                    ),
+                    const SizedBox(height: 20),
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final stacked = constraints.maxWidth < 560;
+                        if (stacked) {
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              OutlinedButton(
+                                onPressed: _isLoading
+                                    ? null
+                                    : () => Navigator.pop(context),
+                                child: const Text('Cancelar resguardo'),
+                              ),
+                              const SizedBox(height: 12),
+                              CustomButton(
+                                label: 'Generar resguardo',
+                                onPressed: _handleSubmit,
+                                isLoading: _isLoading,
+                                icon: Icons.save_outlined,
+                                borderRadius: 14,
+                              ),
+                            ],
+                          );
+                        }
 
-                    return Row(
-                      children: [
-                        Expanded(
-                          child: OutlinedButton(
-                            onPressed:
-                                _isLoading ? null : () => Navigator.pop(context),
-                            child: const Text('Cancelar resguardo'),
-                          ),
-                        ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          flex: 2,
-                          child: CustomButton(
-                            label: 'Generar resguardo',
-                            onPressed: _handleSubmit,
-                            isLoading: _isLoading,
-                            icon: Icons.save_outlined,
-                            borderRadius: 14,
-                          ),
-                        ),
-                      ],
-                    );
-                  },
+                        return Row(
+                          children: [
+                            Expanded(
+                              child: OutlinedButton(
+                                onPressed: _isLoading
+                                    ? null
+                                    : () => Navigator.pop(context),
+                                child: const Text('Cancelar resguardo'),
+                              ),
+                            ),
+                            const SizedBox(width: 14),
+                            Expanded(
+                              flex: 2,
+                              child: CustomButton(
+                                label: 'Generar resguardo',
+                                onPressed: _handleSubmit,
+                                isLoading: _isLoading,
+                                icon: Icons.save_outlined,
+                                borderRadius: 14,
+                              ),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
@@ -1264,13 +1310,11 @@ class _NewReceiptScreenState extends State<NewReceiptScreen> {
   }
 
   Widget _buildBadgeRow() {
-    return Wrap(
-      spacing: 10,
-      runSpacing: 10,
-      children: const [
-        _HeaderBadge(icon: Icons.domain_outlined, label: 'Empresa'),
-        _HeaderBadge(icon: Icons.badge_outlined, label: 'Empleado'),
-        _HeaderBadge(icon: Icons.inventory_2_outlined, label: 'Articulos'),
+    return const AppHeaderBadgeWrap(
+      children: [
+        AppHeaderBadge(icon: Icons.domain_outlined, label: 'Empresa'),
+        AppHeaderBadge(icon: Icons.badge_outlined, label: 'Empleado'),
+        AppHeaderBadge(icon: Icons.inventory_2_outlined, label: 'Articulos'),
       ],
     );
   }
@@ -1281,8 +1325,8 @@ class _NewReceiptScreenState extends State<NewReceiptScreen> {
         final columns = constraints.maxWidth > 980
             ? 3
             : constraints.maxWidth > 640
-                ? 2
-                : 1;
+            ? 2
+            : 1;
         final width = _fieldWidth(constraints.maxWidth, columns);
         return Wrap(
           spacing: 18,
@@ -1417,10 +1461,7 @@ class _SignatureCaptureCard extends StatelessWidget {
             const SizedBox(height: 12),
             Text(
               hasSignature ? 'Firma capturada' : 'Pendiente de capturar',
-              style: TextStyle(
-                color: accent,
-                fontWeight: FontWeight.w600,
-              ),
+              style: TextStyle(color: accent, fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 12),
             OutlinedButton.icon(
@@ -1462,11 +1503,7 @@ class _SectionTitle extends StatelessWidget {
                 : AppColors.primaryBlue.withValues(alpha: 0.1),
             borderRadius: BorderRadius.circular(14),
           ),
-          child: Icon(
-            icon,
-            color: AppColors.primaryBlue,
-            size: 22,
-          ),
+          child: Icon(icon, color: AppColors.primaryBlue, size: 22),
         ),
         const SizedBox(width: 12),
         Expanded(
@@ -1494,51 +1531,6 @@ class _SectionTitle extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-class _HeaderBadge extends StatelessWidget {
-  final IconData icon;
-  final String label;
-
-  const _HeaderBadge({
-    required this.icon,
-    required this.label,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: isDark
-            ? AppColors.primaryBlue.withValues(alpha: 0.18)
-            : AppColors.primaryBlue.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(
-          color: isDark
-              ? AppColors.primaryBlue.withValues(alpha: 0.24)
-              : AppColors.primaryBlue.withValues(alpha: 0.12),
-        ),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 16, color: AppColors.primaryBlue),
-          const SizedBox(width: 8),
-          Text(
-            label,
-            style: const TextStyle(
-              color: AppColors.primaryBlue,
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ],
-      ),
     );
   }
 }
@@ -1679,10 +1671,7 @@ class _SelectField extends StatelessWidget {
             prefixIcon: Icon(icon, color: AppColors.primaryBlue),
           ),
           items: items.map((item) {
-            return DropdownMenuItem<String>(
-              value: item,
-              child: Text(item),
-            );
+            return DropdownMenuItem<String>(value: item, child: Text(item));
           }).toList(),
         ),
       ],
@@ -1694,10 +1683,7 @@ class _ReceiptDetailCard extends StatelessWidget {
   final Map<String, String> item;
   final VoidCallback onEdit;
 
-  const _ReceiptDetailCard({
-    required this.item,
-    required this.onEdit,
-  });
+  const _ReceiptDetailCard({required this.item, required this.onEdit});
 
   @override
   Widget build(BuildContext context) {
@@ -1892,10 +1878,7 @@ class _MetaPill extends StatelessWidget {
   final String label;
   final String value;
 
-  const _MetaPill({
-    required this.label,
-    required this.value,
-  });
+  const _MetaPill({required this.label, required this.value});
 
   @override
   Widget build(BuildContext context) {

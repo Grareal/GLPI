@@ -85,12 +85,19 @@ class _HistoryScreenState extends State<HistoryScreen> {
     final query = _searchController.text.toLowerCase().trim();
     setState(() {
       filteredHistory = history.where((item) {
-        final matchesUser = item['user'].toString().toLowerCase().contains(query);
-        final matchesAction = item['action'].toString().toLowerCase().contains(query);
-        final matchesDetails =
-            item['details'].toString().toLowerCase().contains(query);
-        final matchesModule =
-            item['module'].toString().toLowerCase().contains(query);
+        final matchesUser = item['user'].toString().toLowerCase().contains(
+          query,
+        );
+        final matchesAction = item['action'].toString().toLowerCase().contains(
+          query,
+        );
+        final matchesDetails = item['details']
+            .toString()
+            .toLowerCase()
+            .contains(query);
+        final matchesModule = item['module'].toString().toLowerCase().contains(
+          query,
+        );
         return query.isEmpty ||
             matchesUser ||
             matchesAction ||
@@ -129,10 +136,14 @@ class _HistoryScreenState extends State<HistoryScreen> {
   @override
   Widget build(BuildContext context) {
     final receiptsActions = history
-        .where((item) => item['module'].toString().toLowerCase() == 'resguardos')
+        .where(
+          (item) => item['module'].toString().toLowerCase() == 'resguardos',
+        )
         .length;
     final inventoryActions = history
-        .where((item) => item['module'].toString().toLowerCase() == 'inventario')
+        .where(
+          (item) => item['module'].toString().toLowerCase() == 'inventario',
+        )
         .length;
 
     return Scaffold(
@@ -156,19 +167,17 @@ class _HistoryScreenState extends State<HistoryScreen> {
               children: [
                 _buildTopBanner(),
                 const SizedBox(height: 16),
-                Wrap(
-                  spacing: 10,
-                  runSpacing: 10,
+                AppHeaderBadgeWrap(
                   children: [
-                    _HistoryBadge(
+                    AppHeaderBadge(
                       icon: Icons.history_toggle_off,
                       label: '${history.length} movimientos',
                     ),
-                    _HistoryBadge(
+                    AppHeaderBadge(
                       icon: Icons.receipt_long_outlined,
                       label: '$receiptsActions resguardos',
                     ),
-                    _HistoryBadge(
+                    AppHeaderBadge(
                       icon: Icons.inventory_2_outlined,
                       label: '$inventoryActions inventario',
                     ),
@@ -202,7 +211,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
                         Text(
                           'No se encontraron actividades',
                           style: TextStyle(
-                            color: Theme.of(context).textTheme.bodyMedium?.color,
+                            color: Theme.of(
+                              context,
+                            ).textTheme.bodyMedium?.color,
                             fontSize: 16,
                             fontWeight: FontWeight.w600,
                           ),
@@ -268,10 +279,7 @@ class _HistoryCard extends StatelessWidget {
                 borderRadius: BorderRadius.circular(16),
                 color: color.withValues(alpha: 0.15),
               ),
-              child: Icon(
-                item['icon'],
-                color: color,
-              ),
+              child: Icon(item['icon'], color: color),
             ),
             const SizedBox(width: 14),
             Expanded(
@@ -286,7 +294,9 @@ class _HistoryCard extends StatelessWidget {
                           style: TextStyle(
                             fontWeight: FontWeight.bold,
                             fontSize: 14,
-                            color: Theme.of(context).textTheme.titleLarge?.color,
+                            color: Theme.of(
+                              context,
+                            ).textTheme.titleLarge?.color,
                           ),
                         ),
                       ),
@@ -334,7 +344,10 @@ class _HistoryCard extends StatelessWidget {
                     runSpacing: 8,
                     children: [
                       _HistoryMetaItem(label: 'Usuario', value: item['user']),
-                      _HistoryMetaItem(label: 'Fecha', value: item['timestamp']),
+                      _HistoryMetaItem(
+                        label: 'Fecha',
+                        value: item['timestamp'],
+                      ),
                     ],
                   ),
                 ],
@@ -347,66 +360,11 @@ class _HistoryCard extends StatelessWidget {
   }
 }
 
-class _HistoryBadge extends StatelessWidget {
-  final IconData icon;
-  final String label;
-
-  const _HistoryBadge({
-    required this.icon,
-    required this.label,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-      decoration: BoxDecoration(
-        color: isDark
-            ? AppColors.primaryBlue.withValues(alpha: 0.28)
-            : AppColors.primaryBlue,
-        borderRadius: BorderRadius.circular(999),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.primaryBlue.withValues(alpha: isDark ? 0.22 : 0.35),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
-        border: Border.all(
-          color: isDark
-              ? AppColors.primaryBlue.withValues(alpha: 0.50)
-              : Colors.white.withValues(alpha: 0.22),
-        ),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 15, color: Colors.white),
-          const SizedBox(width: 7),
-          Text(
-            label,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _HistoryMetaItem extends StatelessWidget {
   final String label;
   final String value;
 
-  const _HistoryMetaItem({
-    required this.label,
-    required this.value,
-  });
+  const _HistoryMetaItem({required this.label, required this.value});
 
   @override
   Widget build(BuildContext context) {

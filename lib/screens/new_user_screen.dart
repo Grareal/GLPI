@@ -73,14 +73,21 @@ class _NewUserScreenState extends State<NewUserScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Nuevo Usuario'),
-      ),
+      appBar: AppBar(title: const Text('Nuevo Usuario')),
       body: AnimatedBackground(
         child: SingleChildScrollView(
           physics: const BouncingScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
-          child: _buildFormCard(),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _buildTopBanner(),
+              const SizedBox(height: 16),
+              _buildBadgeRow(),
+              const SizedBox(height: 24),
+              _buildFormCard(),
+            ],
+          ),
         ),
       ),
     );
@@ -96,13 +103,11 @@ class _NewUserScreenState extends State<NewUserScreen> {
   }
 
   Widget _buildBadgeRow() {
-    return Wrap(
-      spacing: 10,
-      runSpacing: 10,
-      children: const [
-        _HeaderBadge(icon: Icons.badge_outlined, label: 'ID'),
-        _HeaderBadge(icon: Icons.apartment_outlined, label: 'Area'),
-        _HeaderBadge(icon: Icons.work_outline, label: 'Puesto'),
+    return const AppHeaderBadgeWrap(
+      children: [
+        AppHeaderBadge(icon: Icons.badge_outlined, label: 'ID'),
+        AppHeaderBadge(icon: Icons.apartment_outlined, label: 'Area'),
+        AppHeaderBadge(icon: Icons.work_outline, label: 'Puesto'),
       ],
     );
   }
@@ -134,13 +139,10 @@ class _NewUserScreenState extends State<NewUserScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _buildTopBanner(),
-          const SizedBox(height: 16),
-          _buildBadgeRow(),
-          const SizedBox(height: 24),
           _SectionTitle(
             title: 'Informacion general',
-            subtitle: 'Datos base para identificar al usuario dentro del sistema.',
+            subtitle:
+                'Datos base para identificar al usuario dentro del sistema.',
             icon: Icons.person_outline_rounded,
           ),
           const SizedBox(height: 18),
@@ -169,7 +171,8 @@ class _NewUserScreenState extends State<NewUserScreen> {
           const SizedBox(height: 24),
           _SectionTitle(
             title: 'Asignacion organizacional',
-            subtitle: 'Relaciona al usuario con su area, puesto y razon social.',
+            subtitle:
+                'Relaciona al usuario con su area, puesto y razon social.',
             icon: Icons.business_center_outlined,
           ),
           const SizedBox(height: 18),
@@ -200,9 +203,7 @@ class _NewUserScreenState extends State<NewUserScreen> {
             decoration: BoxDecoration(
               color: infoBackground,
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                color: infoBorder,
-              ),
+              border: Border.all(color: infoBorder),
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -298,11 +299,7 @@ class _SectionTitle extends StatelessWidget {
                 : AppColors.primaryBlue.withValues(alpha: 0.1),
             borderRadius: BorderRadius.circular(14),
           ),
-          child: Icon(
-            icon,
-            color: AppColors.primaryBlue,
-            size: 22,
-          ),
+          child: Icon(icon, color: AppColors.primaryBlue, size: 22),
         ),
         const SizedBox(width: 12),
         Expanded(
@@ -330,51 +327,6 @@ class _SectionTitle extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-class _HeaderBadge extends StatelessWidget {
-  final IconData icon;
-  final String label;
-
-  const _HeaderBadge({
-    required this.icon,
-    required this.label,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: isDark
-            ? AppColors.primaryBlue.withValues(alpha: 0.18)
-            : AppColors.primaryBlue.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(
-          color: isDark
-              ? AppColors.primaryBlue.withValues(alpha: 0.24)
-              : AppColors.primaryBlue.withValues(alpha: 0.12),
-        ),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 16, color: AppColors.primaryBlue),
-          const SizedBox(width: 8),
-          Text(
-            label,
-            style: const TextStyle(
-              color: AppColors.primaryBlue,
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ],
-      ),
     );
   }
 }
