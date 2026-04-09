@@ -38,6 +38,12 @@ enum SurvivorUpgradeId {
   frostPulse,
 }
 
+enum SurvivorPowerCoreId {
+  damage,
+  flux,
+  guard,
+}
+
 class SurvivorModeDef {
   const SurvivorModeDef({
     required this.id,
@@ -73,6 +79,7 @@ class SurvivorCharacterDef {
     required this.baseSpread,
     required this.unlockCost,
     required this.defaultUnlocked,
+    required this.spriteAsset,
   });
 
   final SurvivorCharacterId id;
@@ -92,6 +99,7 @@ class SurvivorCharacterDef {
   final double baseSpread;
   final int unlockCost;
   final bool defaultUnlocked;
+  final String spriteAsset;
 }
 
 class SurvivorMapDef {
@@ -103,6 +111,7 @@ class SurvivorMapDef {
     required this.backgroundBottom,
     required this.fogColor,
     required this.accentColor,
+    required this.backgroundAsset,
   });
 
   final String id;
@@ -112,6 +121,7 @@ class SurvivorMapDef {
   final Color backgroundBottom;
   final Color fogColor;
   final Color accentColor;
+  final String backgroundAsset;
 }
 
 class SurvivorEnemyDef {
@@ -129,6 +139,7 @@ class SurvivorEnemyDef {
     required this.splitsOnDeath,
     required this.teleports,
     required this.isBoss,
+    required this.spriteAsset,
   });
 
   final SurvivorEnemyId id;
@@ -144,6 +155,7 @@ class SurvivorEnemyDef {
   final bool splitsOnDeath;
   final bool teleports;
   final bool isBoss;
+  final String spriteAsset;
 }
 
 class SurvivorUpgradeDef {
@@ -164,25 +176,49 @@ class SurvivorUpgradeDef {
   final String rarityLabel;
 }
 
+class SurvivorPowerCoreDef {
+  const SurvivorPowerCoreDef({
+    required this.id,
+    required this.name,
+    required this.description,
+    required this.fusedName,
+    required this.fusedDescription,
+    required this.durationSeconds,
+    required this.fusedDurationSeconds,
+    required this.color,
+    required this.spriteAsset,
+  });
+
+  final SurvivorPowerCoreId id;
+  final String name;
+  final String description;
+  final String fusedName;
+  final String fusedDescription;
+  final double durationSeconds;
+  final double fusedDurationSeconds;
+  final Color color;
+  final String spriteAsset;
+}
+
 const survivorModes = <SurvivorModeDef>[
   SurvivorModeDef(
     id: SurvivorModeId.standard,
-    title: 'Mision 08:00',
-    subtitle: 'Sobrevive ocho minutos, escala tu build y derrota al jefe final.',
+    title: 'Mission 08:00',
+    subtitle: 'Survive eight minutes, scale your build, and beat the final boss.',
     durationSeconds: 480,
     bossRush: false,
   ),
   SurvivorModeDef(
     id: SurvivorModeId.endless,
-    title: 'Supervivencia infinita',
-    subtitle: 'Las oleadas no terminan. Rompe tu mejor tiempo y cosecha recursos.',
+    title: 'Endless survival',
+    subtitle: 'Waves never stop. Chase your best time and farm resources.',
     durationSeconds: 0,
     bossRush: false,
   ),
   SurvivorModeDef(
     id: SurvivorModeId.bossRush,
     title: 'Boss Rush',
-    subtitle: 'Minibosses seguidos, menos descanso y recompensas mas agresivas.',
+    subtitle: 'Back-to-back minibosses, less downtime, and harsher pressure.',
     durationSeconds: 300,
     bossRush: true,
   ),
@@ -191,11 +227,11 @@ const survivorModes = <SurvivorModeDef>[
 const survivorCharacters = <SurvivorCharacterDef>[
   SurvivorCharacterDef(
     id: SurvivorCharacterId.gunslinger,
-    name: 'Pistolera Veloz',
-    weaponName: 'Doble Sidearm',
-    passiveName: 'Momentum crítico',
-    abilityName: 'Rush de balas',
-    description: 'Alta movilidad, disparos precisos y dash corto con ráfaga automática.',
+    name: 'Swift Gunslinger',
+    weaponName: 'Twin Sidearm',
+    passiveName: 'Critical momentum',
+    abilityName: 'Bullet rush',
+    description: 'Fast movement, sharp volleys, and a quick dash for aggressive kiting.',
     primaryColor: Color(0xFFFF6B6B),
     secondaryColor: Color(0xFFFFD6A5),
     baseHp: 110,
@@ -207,14 +243,15 @@ const survivorCharacters = <SurvivorCharacterDef>[
     baseSpread: 0.08,
     unlockCost: 0,
     defaultUnlocked: true,
+    spriteAsset: 'assets/game/sprites/player_survivor.png',
   ),
   SurvivorCharacterDef(
     id: SurvivorCharacterId.warlock,
-    name: 'Brujo Oscuro',
-    weaponName: 'Orbe abisal',
-    passiveName: 'Maldición residual',
-    abilityName: 'Nova sombría',
-    description: 'Golpes lentos pero devastadores, daño de área y control del mapa.',
+    name: 'Void Warlock',
+    weaponName: 'Abyss orb',
+    passiveName: 'Lingering curse',
+    abilityName: 'Shadow nova',
+    description: 'Slower shots, heavier damage, and strong area control.',
     primaryColor: Color(0xFF7B68EE),
     secondaryColor: Color(0xFF241B4E),
     baseHp: 135,
@@ -226,14 +263,15 @@ const survivorCharacters = <SurvivorCharacterDef>[
     baseSpread: 0.03,
     unlockCost: 180,
     defaultUnlocked: true,
+    spriteAsset: 'assets/game/sprites/player_survivor.png',
   ),
   SurvivorCharacterDef(
     id: SurvivorCharacterId.engineer,
-    name: 'Ingeniera Eléctrica',
-    weaponName: 'Bobina Arc',
-    passiveName: 'Drones calibrados',
-    abilityName: 'Torre Tesla',
-    description: 'Descargas en cadena, campo de apoyo y control por dispositivos.',
+    name: 'Arc Engineer',
+    weaponName: 'Coil launcher',
+    passiveName: 'Calibrated drones',
+    abilityName: 'Tesla turret',
+    description: 'Chain lightning, support tools, and map control through gadgets.',
     primaryColor: Color(0xFF2EC4B6),
     secondaryColor: Color(0xFFCBF3F0),
     baseHp: 125,
@@ -245,14 +283,15 @@ const survivorCharacters = <SurvivorCharacterDef>[
     baseSpread: 0.06,
     unlockCost: 260,
     defaultUnlocked: false,
+    spriteAsset: 'assets/game/sprites/player_survivor.png',
   ),
   SurvivorCharacterDef(
     id: SurvivorCharacterId.berserker,
     name: 'Berserker',
-    weaponName: 'Cuchillas de impacto',
-    passiveName: 'Sed de guerra',
-    abilityName: 'Ruptura salvaje',
-    description: 'Corto alcance, robo de vida y daño explosivo cuando arriesga el cuerpo.',
+    weaponName: 'Impact blades',
+    passiveName: 'War hunger',
+    abilityName: 'Savage rupture',
+    description: 'Close-range pressure, life steal, and explosive burst at high risk.',
     primaryColor: Color(0xFFFF9F1C),
     secondaryColor: Color(0xFF5A3211),
     baseHp: 165,
@@ -264,43 +303,47 @@ const survivorCharacters = <SurvivorCharacterDef>[
     baseSpread: 0.24,
     unlockCost: 340,
     defaultUnlocked: false,
+    spriteAsset: 'assets/game/sprites/player_survivor.png',
   ),
 ];
 
 const survivorMaps = <SurvivorMapDef>[
   SurvivorMapDef(
-    id: 'ruinas-neon',
-    name: 'Ruinas Neón',
-    description: 'Ciudad devastada con charcos lumínicos y polvo eléctrico.',
+    id: 'ruins-neon',
+    name: 'Neon Ruins',
+    description: 'Broken city blocks, wet floors, and electric haze.',
     backgroundTop: Color(0xFF0E1327),
     backgroundBottom: Color(0xFF1C233D),
     fogColor: Color(0xFF4DD0E1),
     accentColor: Color(0xFFF06292),
+    backgroundAsset: 'assets/game/backgrounds/ruins_neon_bg.png',
   ),
   SurvivorMapDef(
-    id: 'bosque-maldito',
-    name: 'Bosque Maldito',
-    description: 'Vegetación espectral, niebla verde y raíces que respiran.',
+    id: 'forest-cursed',
+    name: 'Cursed Forest',
+    description: 'Spectral roots, toxic fog, and hostile glowing growth.',
     backgroundTop: Color(0xFF101B17),
     backgroundBottom: Color(0xFF203229),
     fogColor: Color(0xFF7CB342),
     accentColor: Color(0xFFB2FF59),
+    backgroundAsset: 'assets/game/backgrounds/forest_cursed_bg.png',
   ),
   SurvivorMapDef(
-    id: 'laboratorio-fractura',
-    name: 'Laboratorio Fractura',
-    description: 'Pasillos corroídos, núcleos rotos y chispas permanentes.',
+    id: 'lab-fracture',
+    name: 'Fracture Lab',
+    description: 'Corroded corridors, broken reactors, and constant sparks.',
     backgroundTop: Color(0xFF15131F),
     backgroundBottom: Color(0xFF252235),
     fogColor: Color(0xFFFF8A65),
     accentColor: Color(0xFFFFD54F),
+    backgroundAsset: 'assets/game/backgrounds/lab_fracture_bg.png',
   ),
 ];
 
 const survivorEnemies = <SurvivorEnemyDef>[
   SurvivorEnemyDef(
     id: SurvivorEnemyId.crawler,
-    name: 'Rastrero',
+    name: 'Crawler',
     color: Color(0xFF8EC9AF),
     baseHealth: 32,
     speed: 105,
@@ -312,10 +355,11 @@ const survivorEnemies = <SurvivorEnemyDef>[
     splitsOnDeath: false,
     teleports: false,
     isBoss: false,
+    spriteAsset: 'assets/game/sprites/enemy_crawler.png',
   ),
   SurvivorEnemyDef(
     id: SurvivorEnemyId.striker,
-    name: 'Embestidor',
+    name: 'Striker',
     color: Color(0xFFFF7A59),
     baseHealth: 26,
     speed: 160,
@@ -327,10 +371,11 @@ const survivorEnemies = <SurvivorEnemyDef>[
     splitsOnDeath: false,
     teleports: false,
     isBoss: false,
+    spriteAsset: 'assets/game/sprites/enemy_striker.png',
   ),
   SurvivorEnemyDef(
     id: SurvivorEnemyId.brute,
-    name: 'Bruto blindado',
+    name: 'Armored brute',
     color: Color(0xFF6D7A8C),
     baseHealth: 78,
     speed: 72,
@@ -342,10 +387,11 @@ const survivorEnemies = <SurvivorEnemyDef>[
     splitsOnDeath: false,
     teleports: false,
     isBoss: false,
+    spriteAsset: 'assets/game/sprites/enemy_brute.png',
   ),
   SurvivorEnemyDef(
     id: SurvivorEnemyId.spitter,
-    name: 'Escupidor tóxico',
+    name: 'Toxic spitter',
     color: Color(0xFFB2FF59),
     baseHealth: 36,
     speed: 88,
@@ -357,6 +403,7 @@ const survivorEnemies = <SurvivorEnemyDef>[
     splitsOnDeath: false,
     teleports: false,
     isBoss: false,
+    spriteAsset: 'assets/game/sprites/enemy_spitter.png',
   ),
   SurvivorEnemyDef(
     id: SurvivorEnemyId.splitter,
@@ -372,10 +419,11 @@ const survivorEnemies = <SurvivorEnemyDef>[
     splitsOnDeath: true,
     teleports: false,
     isBoss: false,
+    spriteAsset: 'assets/game/sprites/enemy_splitter.png',
   ),
   SurvivorEnemyDef(
     id: SurvivorEnemyId.phantom,
-    name: 'Fantasma',
+    name: 'Phantom',
     color: Color(0xFF80DEEA),
     baseHealth: 44,
     speed: 124,
@@ -387,10 +435,11 @@ const survivorEnemies = <SurvivorEnemyDef>[
     splitsOnDeath: false,
     teleports: true,
     isBoss: false,
+    spriteAsset: 'assets/game/sprites/enemy_phantom.png',
   ),
   SurvivorEnemyDef(
     id: SurvivorEnemyId.boss,
-    name: 'Arconte de la Marea',
+    name: 'Tide Archon',
     color: Color(0xFFF8E3CF),
     baseHealth: 920,
     speed: 76,
@@ -402,104 +451,141 @@ const survivorEnemies = <SurvivorEnemyDef>[
     splitsOnDeath: false,
     teleports: false,
     isBoss: true,
+    spriteAsset: 'assets/game/sprites/enemy_boss.png',
+  ),
+];
+
+const survivorPowerCores = <SurvivorPowerCoreDef>[
+  SurvivorPowerCoreDef(
+    id: SurvivorPowerCoreId.damage,
+    name: 'Damage core',
+    description: 'Short burst of heavier shots.',
+    fusedName: 'Overdrive core',
+    fusedDescription: 'Three cores fuse into a brutal damage surge and armor break.',
+    durationSeconds: 10,
+    fusedDurationSeconds: 18,
+    color: Color(0xFFFF8A65),
+    spriteAsset: 'assets/game/sprites/power_damage.png',
+  ),
+  SurvivorPowerCoreDef(
+    id: SurvivorPowerCoreId.flux,
+    name: 'Flux core',
+    description: 'Move and fire faster for a short time.',
+    fusedName: 'Hyper flux',
+    fusedDescription: 'Three cores fuse into a speed state with lower cooldown pressure.',
+    durationSeconds: 10,
+    fusedDurationSeconds: 18,
+    color: Color(0xFF64B5F6),
+    spriteAsset: 'assets/game/sprites/power_flux.png',
+  ),
+  SurvivorPowerCoreDef(
+    id: SurvivorPowerCoreId.guard,
+    name: 'Guard core',
+    description: 'Temporary mitigation and safer pickups.',
+    fusedName: 'Aegis core',
+    fusedDescription: 'Three cores fuse into a hard defensive shell with pulse knockback.',
+    durationSeconds: 12,
+    fusedDurationSeconds: 20,
+    color: Color(0xFF81C784),
+    spriteAsset: 'assets/game/sprites/power_guard.png',
   ),
 ];
 
 const survivorUpgrades = <SurvivorUpgradeDef>[
   SurvivorUpgradeDef(
     id: SurvivorUpgradeId.damageBoost,
-    name: 'Munición de impacto',
-    description: '+18% de daño base y mayor contundencia visual.',
+    name: 'Impact ammo',
+    description: '+18% base damage and more punch per hit.',
     icon: Icons.whatshot_rounded,
     color: Color(0xFFFF8A65),
-    rarityLabel: 'Común',
+    rarityLabel: 'Common',
   ),
   SurvivorUpgradeDef(
     id: SurvivorUpgradeId.rapidFire,
-    name: 'Cadencia turbo',
-    description: '-14% al intervalo de disparo y mejora del game feel.',
+    name: 'Turbo cadence',
+    description: '-14% shot interval and a snappier attack rhythm.',
     icon: Icons.bolt_rounded,
     color: Color(0xFFFFD54F),
-    rarityLabel: 'Común',
+    rarityLabel: 'Common',
   ),
   SurvivorUpgradeDef(
     id: SurvivorUpgradeId.doubleShot,
-    name: 'Disparo doble',
-    description: '+1 proyectil por ráfaga y ángulo adicional.',
+    name: 'Double shot',
+    description: '+1 projectile per volley and wider coverage.',
     icon: Icons.auto_awesome_motion_rounded,
     color: Color(0xFF64B5F6),
-    rarityLabel: 'Raro',
+    rarityLabel: 'Rare',
   ),
   SurvivorUpgradeDef(
     id: SurvivorUpgradeId.pierceRounds,
-    name: 'Perforación',
-    description: 'Las balas atraviesan enemigos y siguen viaje.',
+    name: 'Piercing rounds',
+    description: 'Shots punch through enemies before vanishing.',
     icon: Icons.adjust_rounded,
     color: Color(0xFFE57373),
-    rarityLabel: 'Raro',
+    rarityLabel: 'Rare',
   ),
   SurvivorUpgradeDef(
     id: SurvivorUpgradeId.critCircuit,
-    name: 'Circuito crítico',
-    description: '+15% crítico. Los críticos se sienten más violentos.',
+    name: 'Critical circuit',
+    description: '+15% crit chance and louder burst windows.',
     icon: Icons.flash_on_rounded,
     color: Color(0xFFCE93D8),
-    rarityLabel: 'Épico',
+    rarityLabel: 'Epic',
   ),
   SurvivorUpgradeDef(
     id: SurvivorUpgradeId.orbitalBlades,
-    name: 'Cuchillas orbitales',
-    description: 'Añade hojas giratorias que limpian el espacio cercano.',
+    name: 'Orbital blades',
+    description: 'Adds rotating blades that clear nearby threats.',
     icon: Icons.cyclone_rounded,
     color: Color(0xFFF8E3CF),
-    rarityLabel: 'Épico',
+    rarityLabel: 'Epic',
   ),
   SurvivorUpgradeDef(
     id: SurvivorUpgradeId.magneticCore,
-    name: 'Núcleo magnético',
-    description: 'Las orbes de experiencia y oro llegan desde más lejos.',
+    name: 'Magnetic core',
+    description: 'XP and coins pull in from a wider radius.',
     icon: Icons.radio_button_checked_rounded,
     color: Color(0xFF80CBC4),
-    rarityLabel: 'Común',
+    rarityLabel: 'Common',
   ),
   SurvivorUpgradeDef(
     id: SurvivorUpgradeId.vitality,
-    name: 'Vitalidad reactiva',
-    description: '+28 vida máxima y una pequeña curación al instante.',
+    name: 'Reactive vitality',
+    description: '+28 max HP and a quick heal on pickup.',
     icon: Icons.favorite_rounded,
     color: Color(0xFFF06292),
-    rarityLabel: 'Común',
+    rarityLabel: 'Common',
   ),
   SurvivorUpgradeDef(
     id: SurvivorUpgradeId.phaseDash,
-    name: 'Dash de fase',
-    description: '-20% cooldown del dash y más tiempo intangible.',
+    name: 'Phase dash',
+    description: 'Lower dash cooldown and longer invulnerability.',
     icon: Icons.offline_bolt_rounded,
     color: Color(0xFF90CAF9),
-    rarityLabel: 'Raro',
+    rarityLabel: 'Rare',
   ),
   SurvivorUpgradeDef(
     id: SurvivorUpgradeId.chainSpark,
-    name: 'Rayo en cadena',
-    description: 'Los impactos pueden saltar a enemigos cercanos.',
+    name: 'Chain spark',
+    description: 'Hits can arc into nearby targets.',
     icon: Icons.electric_bolt_rounded,
     color: Color(0xFF26C6DA),
-    rarityLabel: 'Épico',
+    rarityLabel: 'Epic',
   ),
   SurvivorUpgradeDef(
     id: SurvivorUpgradeId.infernalRounds,
-    name: 'Rondas infernales',
-    description: 'Añade quemadura y microexplosiones al contacto.',
+    name: 'Infernal rounds',
+    description: 'Adds burn and micro explosions to shots.',
     icon: Icons.local_fire_department_rounded,
     color: Color(0xFFFF7043),
-    rarityLabel: 'Épico',
+    rarityLabel: 'Epic',
   ),
   SurvivorUpgradeDef(
     id: SurvivorUpgradeId.frostPulse,
-    name: 'Pulso gélido',
-    description: 'La habilidad activa congela enemigos y gana control del mapa.',
+    name: 'Frost pulse',
+    description: 'Your active ability freezes enemies and stabilizes the arena.',
     icon: Icons.ac_unit_rounded,
     color: Color(0xFF81D4FA),
-    rarityLabel: 'Raro',
+    rarityLabel: 'Rare',
   ),
 ];
