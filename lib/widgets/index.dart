@@ -1,4 +1,5 @@
 export 'animated_background.dart';
+export 'app_header_badge.dart';
 export 'app_hero_header.dart';
 export 'custom_button.dart';
 export 'custom_text_field.dart';

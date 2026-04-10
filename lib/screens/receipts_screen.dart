@@ -18,6 +18,8 @@ class _ReceiptsScreenState extends State<ReceiptsScreen> {
       'folio': 'RES-2024-001',
       'user': 'Jose Diaz',
       'userID': 'EQ-0001',
+      'noSerie': 'DL5440-88921',
+      'noInventario': 'INT-1001',
       'date': '01/04/2024',
       'items': 5,
       'status': 'Activo',
@@ -36,6 +38,8 @@ class _ReceiptsScreenState extends State<ReceiptsScreen> {
       'folio': 'RES-2024-002',
       'user': 'Maria Lopez',
       'userID': 'EQ-0002',
+      'noSerie': 'APL-IP14-9901',
+      'noInventario': 'INT-2010',
       'date': '30/03/2024',
       'items': 3,
       'status': 'Pendiente',
@@ -54,6 +58,8 @@ class _ReceiptsScreenState extends State<ReceiptsScreen> {
       'folio': 'RES-2024-003',
       'user': 'Juan Martinez',
       'userID': 'EQ-0003',
+      'noSerie': 'MTR-77882',
+      'noInventario': 'INT-3050',
       'date': '28/03/2024',
       'items': 7,
       'status': 'Activo',
@@ -72,6 +78,8 @@ class _ReceiptsScreenState extends State<ReceiptsScreen> {
       'folio': 'RES-2024-004',
       'user': 'Carlos Gutierrez',
       'userID': 'EQ-0004',
+      'noSerie': 'SMS24-44321',
+      'noInventario': 'INT-1002',
       'date': '25/03/2024',
       'items': 4,
       'status': 'Devuelto',
@@ -107,10 +115,30 @@ class _ReceiptsScreenState extends State<ReceiptsScreen> {
     final query = _searchController.text.toLowerCase().trim();
     setState(() {
       filteredReceipts = receipts.where((receipt) {
-        final matchesFolio = receipt['folio'].toString().toLowerCase().contains(query);
-        final matchesUser = receipt['user'].toString().toLowerCase().contains(query);
-        final matchesUserID = receipt['userID'].toString().toLowerCase().contains(query);
-        return query.isEmpty || matchesFolio || matchesUser || matchesUserID;
+        final matchesFolio = receipt['folio'].toString().toLowerCase().contains(
+          query,
+        );
+        final matchesUser = receipt['user'].toString().toLowerCase().contains(
+          query,
+        );
+        final matchesUserID = receipt['userID']
+            .toString()
+            .toLowerCase()
+            .contains(query);
+        final matchesNoSerie = receipt['noSerie']
+            .toString()
+            .toLowerCase()
+            .contains(query);
+        final matchesNoInventario = receipt['noInventario']
+            .toString()
+            .toLowerCase()
+            .contains(query);
+        return query.isEmpty ||
+            matchesFolio ||
+            matchesUser ||
+            matchesUserID ||
+            matchesNoSerie ||
+            matchesNoInventario;
       }).toList();
     });
   }
@@ -144,10 +172,15 @@ class _ReceiptsScreenState extends State<ReceiptsScreen> {
   @override
   Widget build(BuildContext context) {
     final activeCount = receipts
-        .where((receipt) => receipt['status'].toString().toLowerCase() == 'activo')
+        .where(
+          (receipt) => receipt['status'].toString().toLowerCase() == 'activo',
+        )
         .length;
     final pendingCount = receipts
-        .where((receipt) => receipt['status'].toString().toLowerCase() == 'pendiente')
+        .where(
+          (receipt) =>
+              receipt['status'].toString().toLowerCase() == 'pendiente',
+        )
         .length;
 
     return Scaffold(
@@ -171,19 +204,17 @@ class _ReceiptsScreenState extends State<ReceiptsScreen> {
               children: [
                 _buildTopBanner(),
                 const SizedBox(height: 16),
-                Wrap(
-                  spacing: 10,
-                  runSpacing: 10,
+                AppHeaderBadgeWrap(
                   children: [
-                    _HeaderBadge(
+                    AppHeaderBadge(
                       icon: Icons.assignment_outlined,
                       label: '${receipts.length} registros',
                     ),
-                    _HeaderBadge(
+                    AppHeaderBadge(
                       icon: Icons.check_circle_outline,
                       label: '$activeCount activos',
                     ),
-                    _HeaderBadge(
+                    AppHeaderBadge(
                       icon: Icons.schedule_outlined,
                       label: '$pendingCount pendientes',
                     ),
@@ -191,8 +222,9 @@ class _ReceiptsScreenState extends State<ReceiptsScreen> {
                 ),
                 const SizedBox(height: 24),
                 CustomTextField(
-                  label: 'Folio / Usuario / No. Empleado',
-                  hint: 'Buscar resguardo...',
+                  label: 'Folio / Usuario / Serie / Inventario',
+                  hint:
+                      'Buscar por folio, usuario, no. serie o no. inventario...',
                   controller: _searchController,
                   prefixIcon: Icons.search,
                   onChanged: (_) => _filterReceipts(),
@@ -217,7 +249,9 @@ class _ReceiptsScreenState extends State<ReceiptsScreen> {
                         Text(
                           'No se encontraron resguardos',
                           style: TextStyle(
-                            color: Theme.of(context).textTheme.bodyMedium?.color,
+                            color: Theme.of(
+                              context,
+                            ).textTheme.bodyMedium?.color,
                             fontSize: 16,
                             fontWeight: FontWeight.w600,
                           ),
@@ -284,6 +318,12 @@ class _ReceiptCardState extends State<_ReceiptCard> {
     final positionController = TextEditingController(
       text: widget.receipt['position']?.toString() ?? '',
     );
+    final serialController = TextEditingController(
+      text: widget.receipt['noSerie']?.toString() ?? '',
+    );
+    final inventoryNumberController = TextEditingController(
+      text: widget.receipt['noInventario']?.toString() ?? '',
+    );
     final locationController = TextEditingController(
       text: widget.receipt['location']?.toString() ?? '',
     );
@@ -306,7 +346,8 @@ class _ReceiptCardState extends State<_ReceiptCard> {
           constraints: const BoxConstraints(maxWidth: 760, maxHeight: 720),
           child: Container(
             decoration: BoxDecoration(
-              color: Theme.of(dialogContext).dialogTheme.backgroundColor ??
+              color:
+                  Theme.of(dialogContext).dialogTheme.backgroundColor ??
                   Theme.of(dialogContext).cardColor,
               borderRadius: BorderRadius.circular(24),
               boxShadow: [
@@ -344,7 +385,10 @@ class _ReceiptCardState extends State<_ReceiptCard> {
                           color: Colors.white.withValues(alpha: 0.16),
                           borderRadius: BorderRadius.circular(14),
                         ),
-                        child: const Icon(Icons.edit_note_rounded, color: Colors.white),
+                        child: const Icon(
+                          Icons.edit_note_rounded,
+                          color: Colors.white,
+                        ),
                       ),
                       const SizedBox(width: 14),
                       Expanded(
@@ -419,6 +463,20 @@ class _ReceiptCardState extends State<_ReceiptCard> {
                         ),
                         const SizedBox(height: 16),
                         CustomTextField(
+                          label: 'No. Serie',
+                          hint: 'No. Serie',
+                          controller: serialController,
+                          prefixIcon: Icons.qr_code_2_outlined,
+                        ),
+                        const SizedBox(height: 16),
+                        CustomTextField(
+                          label: 'No. Inventario',
+                          hint: 'No. Inventario',
+                          controller: inventoryNumberController,
+                          prefixIcon: Icons.badge_outlined,
+                        ),
+                        const SizedBox(height: 16),
+                        CustomTextField(
                           label: 'Ubicacion',
                           hint: 'Ubicacion',
                           controller: locationController,
@@ -482,6 +540,8 @@ class _ReceiptCardState extends State<_ReceiptCard> {
                               'company': companyController.text,
                               'department': departmentController.text,
                               'position': positionController.text,
+                              'noSerie': serialController.text,
+                              'noInventario': inventoryNumberController.text,
                               'location': locationController.text,
                               'file': fileController.text,
                               'approvedBy': approvedByController.text,
@@ -518,7 +578,8 @@ class _ReceiptCardState extends State<_ReceiptCard> {
           child: Container(
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(24),
-              color: Theme.of(dialogContext).dialogTheme.backgroundColor ??
+              color:
+                  Theme.of(dialogContext).dialogTheme.backgroundColor ??
                   Theme.of(dialogContext).cardColor,
               boxShadow: [
                 BoxShadow(
@@ -609,7 +670,15 @@ class _ReceiptCardState extends State<_ReceiptCard> {
                             _InfoRow('Folio:', widget.receipt['folio']),
                             _InfoRow('Usuario:', widget.receipt['user']),
                             _InfoRow('No. Empleado:', widget.receipt['userID']),
-                            _InfoRow('Departamento:', widget.receipt['department']),
+                            _InfoRow('No. Serie:', widget.receipt['noSerie']),
+                            _InfoRow(
+                              'No. Inventario:',
+                              widget.receipt['noInventario'],
+                            ),
+                            _InfoRow(
+                              'Departamento:',
+                              widget.receipt['department'],
+                            ),
                             _InfoRow('Puesto:', widget.receipt['position']),
                             _InfoRow('Empresa:', widget.receipt['company']),
                           ],
@@ -626,7 +695,10 @@ class _ReceiptCardState extends State<_ReceiptCard> {
                               'Tipo Movimiento:',
                               widget.receipt['movementType'],
                             ),
-                            _InfoRow('Tipo Prestamo:', widget.receipt['loanType']),
+                            _InfoRow(
+                              'Tipo Prestamo:',
+                              widget.receipt['loanType'],
+                            ),
                             _InfoRow(
                               'Fecha Devolucion:',
                               widget.receipt['returnDate'],
@@ -770,10 +842,7 @@ class _ReceiptCardState extends State<_ReceiptCard> {
             ),
             title: Text(
               receipt['folio'],
-              style: const TextStyle(
-                fontWeight: FontWeight.bold,
-                fontSize: 14,
-              ),
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
             ),
             subtitle: Padding(
               padding: const EdgeInsets.only(top: 4),
@@ -824,6 +893,14 @@ class _ReceiptCardState extends State<_ReceiptCard> {
                     children: [
                       _ReceiptMetaItem(label: 'Fecha', value: receipt['date']),
                       _ReceiptMetaItem(
+                        label: 'No. Serie',
+                        value: receipt['noSerie'],
+                      ),
+                      _ReceiptMetaItem(
+                        label: 'No. Inventario',
+                        value: receipt['noInventario'],
+                      ),
+                      _ReceiptMetaItem(
                         label: 'Departamento',
                         value: receipt['department'],
                       ),
@@ -843,7 +920,9 @@ class _ReceiptCardState extends State<_ReceiptCard> {
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(12),
-                      color: isDark ? const Color(0xFF111826) : Colors.grey[100],
+                      color: isDark
+                          ? const Color(0xFF111826)
+                          : Colors.grey[100],
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -852,7 +931,9 @@ class _ReceiptCardState extends State<_ReceiptCard> {
                           receipt['notes'],
                           style: TextStyle(
                             fontSize: 12,
-                            color: Theme.of(context).textTheme.bodyMedium?.color,
+                            color: Theme.of(
+                              context,
+                            ).textTheme.bodyMedium?.color,
                             height: 1.4,
                           ),
                         ),
@@ -871,45 +952,6 @@ class _ReceiptCardState extends State<_ReceiptCard> {
                 ],
               ),
             ),
-        ],
-      ),
-    );
-  }
-}
-
-class _HeaderBadge extends StatelessWidget {
-  final IconData icon;
-  final String label;
-
-  const _HeaderBadge({
-    required this.icon,
-    required this.label,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: AppColors.primaryBlue.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(
-          color: AppColors.primaryBlue.withValues(alpha: 0.12),
-        ),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 16, color: AppColors.primaryBlue),
-          const SizedBox(width: 8),
-          Text(
-            label,
-            style: const TextStyle(
-              color: AppColors.primaryBlue,
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
         ],
       ),
     );
@@ -1008,10 +1050,7 @@ class _ReceiptMetaItem extends StatelessWidget {
   final String label;
   final String value;
 
-  const _ReceiptMetaItem({
-    required this.label,
-    required this.value,
-  });
+  const _ReceiptMetaItem({required this.label, required this.value});
 
   @override
   Widget build(BuildContext context) {

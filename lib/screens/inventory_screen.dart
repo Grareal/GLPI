@@ -117,7 +117,8 @@ class _InventoryScreenState extends State<InventoryScreen> {
         final brand = item['brand']?.toString().toLowerCase() ?? '';
         final model = item['model']?.toString().toLowerCase() ?? '';
 
-        final matchesQuery = query.isEmpty ||
+        final matchesQuery =
+            query.isEmpty ||
             name.contains(query) ||
             category.contains(query) ||
             serial.contains(query) ||
@@ -125,12 +126,14 @@ class _InventoryScreenState extends State<InventoryScreen> {
             brand.contains(query) ||
             model.contains(query);
 
-        final matchesTipo = _selectedTipo == 'Todos' ||
+        final matchesTipo =
+            _selectedTipo == 'Todos' ||
             (_tipoKeywords[_selectedTipo] ?? []).any(
               (kw) => name.contains(kw) || category.contains(kw),
             );
 
-        final matchesEstatus = _selectedEstatus == 'Todos' ||
+        final matchesEstatus =
+            _selectedEstatus == 'Todos' ||
             item['status'].toString().toLowerCase() ==
                 _selectedEstatus.toLowerCase();
 
@@ -165,7 +168,8 @@ class _InventoryScreenState extends State<InventoryScreen> {
   Future<void> _scanQrIntoSearch() async {
     final scannedValue = await _scanQrValue(
       title: 'Buscar por QR',
-      subtitle: 'Escanea el codigo del equipo para buscarlo por numero de serie.',
+      subtitle:
+          'Escanea el codigo del equipo para buscarlo por numero de serie.',
     );
     if (!mounted || scannedValue == null || scannedValue.isEmpty) return;
 
@@ -205,16 +209,36 @@ class _InventoryScreenState extends State<InventoryScreen> {
   }
 
   Future<void> _showEditItemModal(Map<String, dynamic> item) async {
-    final nameController = TextEditingController(text: item['name']?.toString() ?? '');
-    final categoryController = TextEditingController(text: item['category']?.toString() ?? '');
-    final brandController = TextEditingController(text: item['brand']?.toString() ?? '');
-    final modelController = TextEditingController(text: item['model']?.toString() ?? '');
-    final serialController = TextEditingController(text: item['serial']?.toString() ?? '');
-    final internalController = TextEditingController(text: item['internal']?.toString() ?? '');
-    final quantityController = TextEditingController(text: item['quantity']?.toString() ?? '');
-    final locationController = TextEditingController(text: item['location']?.toString() ?? '');
-    final companyController = TextEditingController(text: item['company']?.toString() ?? '');
-    final notesController = TextEditingController(text: item['notes']?.toString() ?? '');
+    final nameController = TextEditingController(
+      text: item['name']?.toString() ?? '',
+    );
+    final categoryController = TextEditingController(
+      text: item['category']?.toString() ?? '',
+    );
+    final brandController = TextEditingController(
+      text: item['brand']?.toString() ?? '',
+    );
+    final modelController = TextEditingController(
+      text: item['model']?.toString() ?? '',
+    );
+    final serialController = TextEditingController(
+      text: item['serial']?.toString() ?? '',
+    );
+    final internalController = TextEditingController(
+      text: item['internal']?.toString() ?? '',
+    );
+    final quantityController = TextEditingController(
+      text: item['quantity']?.toString() ?? '',
+    );
+    final locationController = TextEditingController(
+      text: item['location']?.toString() ?? '',
+    );
+    final companyController = TextEditingController(
+      text: item['company']?.toString() ?? '',
+    );
+    final notesController = TextEditingController(
+      text: item['notes']?.toString() ?? '',
+    );
 
     final updatedItem = await showDialog<Map<String, dynamic>>(
       context: context,
@@ -225,7 +249,8 @@ class _InventoryScreenState extends State<InventoryScreen> {
           constraints: const BoxConstraints(maxWidth: 760, maxHeight: 720),
           child: Container(
             decoration: BoxDecoration(
-              color: Theme.of(dialogContext).dialogTheme.backgroundColor ??
+              color:
+                  Theme.of(dialogContext).dialogTheme.backgroundColor ??
                   Theme.of(dialogContext).cardColor,
               borderRadius: BorderRadius.circular(24),
               boxShadow: [
@@ -263,7 +288,10 @@ class _InventoryScreenState extends State<InventoryScreen> {
                           color: Colors.white.withValues(alpha: 0.16),
                           borderRadius: BorderRadius.circular(14),
                         ),
-                        child: const Icon(Icons.edit_note_rounded, color: Colors.white),
+                        child: const Icon(
+                          Icons.edit_note_rounded,
+                          color: Colors.white,
+                        ),
                       ),
                       const SizedBox(width: 14),
                       Expanded(
@@ -343,7 +371,8 @@ class _InventoryScreenState extends State<InventoryScreen> {
                                     label: 'Marca',
                                     hint: 'Ej. Dell',
                                     controller: brandController,
-                                    prefixIcon: Icons.workspace_premium_outlined,
+                                    prefixIcon:
+                                        Icons.workspace_premium_outlined,
                                   ),
                                 ),
                                 SizedBox(
@@ -489,7 +518,8 @@ class _InventoryScreenState extends State<InventoryScreen> {
                               return;
                             }
 
-                            final quantity = int.tryParse(quantityController.text) ?? 0;
+                            final quantity =
+                                int.tryParse(quantityController.text) ?? 0;
                             Navigator.pop(dialogContext, {
                               'name': nameController.text,
                               'category': categoryController.text.isEmpty
@@ -564,7 +594,8 @@ class _InventoryScreenState extends State<InventoryScreen> {
           constraints: const BoxConstraints(maxWidth: 760, maxHeight: 720),
           child: Container(
             decoration: BoxDecoration(
-              color: Theme.of(dialogContext).dialogTheme.backgroundColor ??
+              color:
+                  Theme.of(dialogContext).dialogTheme.backgroundColor ??
                   Theme.of(dialogContext).cardColor,
               borderRadius: BorderRadius.circular(24),
               boxShadow: [
@@ -817,12 +848,14 @@ class _InventoryScreenState extends State<InventoryScreen> {
                                   border: Border.all(
                                     color: sinFactura
                                         ? AppColors.primaryBlue
-                                        : Theme.of(context)
-                                            .dividerColor
-                                            .withValues(alpha: 0.5),
+                                        : Theme.of(
+                                            context,
+                                          ).dividerColor.withValues(alpha: 0.5),
                                   ),
                                   color: sinFactura
-                                      ? AppColors.primaryBlue.withValues(alpha: 0.08)
+                                      ? AppColors.primaryBlue.withValues(
+                                          alpha: 0.08,
+                                        )
                                       : Colors.transparent,
                                 ),
                                 child: Row(
@@ -921,13 +954,13 @@ class _InventoryScreenState extends State<InventoryScreen> {
                               'noFactura': sinFactura
                                   ? 'Sin factura'
                                   : noFacturaController.text.isEmpty
-                                      ? 'Sin factura'
-                                      : noFacturaController.text,
+                                  ? 'Sin factura'
+                                  : noFacturaController.text,
                               'sinFactura': sinFactura,
                               'folioResguardo':
                                   folioResguardoController.text.isEmpty
-                                      ? 'Sin folio'
-                                      : folioResguardoController.text,
+                                  ? 'Sin folio'
+                                  : folioResguardoController.text,
                               'model': modelController.text.isEmpty
                                   ? 'Sin modelo'
                                   : modelController.text,
@@ -999,7 +1032,9 @@ class _InventoryScreenState extends State<InventoryScreen> {
         .where((item) => item['status'].toString().toLowerCase() == 'en stock')
         .length;
     final lowStock = items
-        .where((item) => item['status'].toString().toLowerCase() == 'bajo stock')
+        .where(
+          (item) => item['status'].toString().toLowerCase() == 'bajo stock',
+        )
         .length;
 
     return Scaffold(
@@ -1023,19 +1058,17 @@ class _InventoryScreenState extends State<InventoryScreen> {
               children: [
                 _buildTopBanner(),
                 const SizedBox(height: 16),
-                Wrap(
-                  spacing: 10,
-                  runSpacing: 10,
+                AppHeaderBadgeWrap(
                   children: [
-                    _InventoryBadge(
+                    AppHeaderBadge(
                       icon: Icons.inventory_2_outlined,
                       label: '${items.length} articulos',
                     ),
-                    _InventoryBadge(
+                    AppHeaderBadge(
                       icon: Icons.check_circle_outline,
                       label: '$inStock disponibles',
                     ),
-                    _InventoryBadge(
+                    AppHeaderBadge(
                       icon: Icons.warning_amber_outlined,
                       label: '$lowStock bajo stock',
                     ),
@@ -1087,8 +1120,9 @@ class _InventoryScreenState extends State<InventoryScreen> {
                               setState(() => _selectedTipo = tipo);
                               _filterItems();
                             },
-                            selectedColor:
-                                AppColors.primaryBlue.withValues(alpha: 0.18),
+                            selectedColor: AppColors.primaryBlue.withValues(
+                              alpha: 0.18,
+                            ),
                             checkmarkColor: AppColors.primaryBlue,
                             labelStyle: TextStyle(
                               color: _selectedTipo == tipo
@@ -1131,8 +1165,9 @@ class _InventoryScreenState extends State<InventoryScreen> {
                               setState(() => _selectedEstatus = estatus);
                               _filterItems();
                             },
-                            selectedColor: _estatusChipColor(estatus)
-                                .withValues(alpha: 0.15),
+                            selectedColor: _estatusChipColor(
+                              estatus,
+                            ).withValues(alpha: 0.15),
                             checkmarkColor: _estatusChipColor(estatus),
                             labelStyle: TextStyle(
                               color: _selectedEstatus == estatus
@@ -1172,7 +1207,9 @@ class _InventoryScreenState extends State<InventoryScreen> {
                         Text(
                           'No se encontraron articulos',
                           style: TextStyle(
-                            color: Theme.of(context).textTheme.bodyMedium?.color,
+                            color: Theme.of(
+                              context,
+                            ).textTheme.bodyMedium?.color,
                             fontSize: 16,
                             fontWeight: FontWeight.w600,
                           ),
@@ -1222,7 +1259,9 @@ class _FilterSectionLabel extends StatelessWidget {
       style: TextStyle(
         fontSize: 12,
         fontWeight: FontWeight.w600,
-        color: Theme.of(context).textTheme.bodySmall?.color?.withValues(alpha: 0.7),
+        color: Theme.of(
+          context,
+        ).textTheme.bodySmall?.color?.withValues(alpha: 0.7),
         letterSpacing: 0.5,
       ),
     );
@@ -1300,10 +1339,7 @@ class _InventoryCardState extends State<_InventoryCard> {
             ),
             title: Text(
               item['name'],
-              style: const TextStyle(
-                fontWeight: FontWeight.bold,
-                fontSize: 14,
-              ),
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
             ),
             subtitle: Padding(
               padding: const EdgeInsets.only(top: 4),
@@ -1372,7 +1408,10 @@ class _InventoryCardState extends State<_InventoryCard> {
                     spacing: 12,
                     runSpacing: 8,
                     children: [
-                      _InventoryMetaItem(label: 'No. Serie', value: item['serial']),
+                      _InventoryMetaItem(
+                        label: 'No. Serie',
+                        value: item['serial'],
+                      ),
                       _InventoryMetaItem(
                         label: 'No. Interno',
                         value: item['internal'],
@@ -1390,7 +1429,9 @@ class _InventoryCardState extends State<_InventoryCard> {
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(12),
-                      color: isDark ? const Color(0xFF111826) : Colors.grey[100],
+                      color: isDark
+                          ? const Color(0xFF111826)
+                          : Colors.grey[100],
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1399,7 +1440,9 @@ class _InventoryCardState extends State<_InventoryCard> {
                           item['notes'],
                           style: TextStyle(
                             fontSize: 12,
-                            color: Theme.of(context).textTheme.bodyMedium?.color,
+                            color: Theme.of(
+                              context,
+                            ).textTheme.bodyMedium?.color,
                             height: 1.4,
                           ),
                         ),
@@ -1409,7 +1452,9 @@ class _InventoryCardState extends State<_InventoryCard> {
                           child: OutlinedButton.icon(
                             onPressed: () {
                               context
-                                  .findAncestorStateOfType<_InventoryScreenState>()
+                                  .findAncestorStateOfType<
+                                    _InventoryScreenState
+                                  >()
                                   ?._showEditItemModal(item);
                             },
                             icon: const Icon(Icons.edit_outlined),
@@ -1428,59 +1473,11 @@ class _InventoryCardState extends State<_InventoryCard> {
   }
 }
 
-class _InventoryBadge extends StatelessWidget {
-  final IconData icon;
-  final String label;
-
-  const _InventoryBadge({
-    required this.icon,
-    required this.label,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: isDark
-            ? AppColors.primaryBlue.withValues(alpha: 0.18)
-            : AppColors.primaryBlue.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(
-          color: isDark
-              ? AppColors.primaryBlue.withValues(alpha: 0.24)
-              : AppColors.primaryBlue.withValues(alpha: 0.12),
-        ),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 16, color: AppColors.primaryBlue),
-          const SizedBox(width: 8),
-          Text(
-            label,
-            style: const TextStyle(
-              color: AppColors.primaryBlue,
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _InventoryMetaItem extends StatelessWidget {
   final String label;
   final String value;
 
-  const _InventoryMetaItem({
-    required this.label,
-    required this.value,
-  });
+  const _InventoryMetaItem({required this.label, required this.value});
 
   @override
   Widget build(BuildContext context) {
@@ -1532,11 +1529,7 @@ class _InventorySectionTitle extends StatelessWidget {
                 : AppColors.primaryBlue.withValues(alpha: 0.1),
             borderRadius: BorderRadius.circular(14),
           ),
-          child: Icon(
-            icon,
-            color: AppColors.primaryBlue,
-            size: 22,
-          ),
+          child: Icon(icon, color: AppColors.primaryBlue, size: 22),
         ),
         const SizedBox(width: 12),
         Expanded(
