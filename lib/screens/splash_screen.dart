@@ -67,10 +67,13 @@ class _SplashScreenState extends State<SplashScreen>
     );
 
     _controller.forward();
-    _navigationTimer = Timer(const Duration(milliseconds: 3800), () {
-      if (mounted) {
-        Navigator.of(context).pushReplacementNamed('/login');
-      }
+    _bootstrap();
+  }
+
+  Future<void> _bootstrap() async {
+    _navigationTimer = Timer(const Duration(milliseconds: 2400), () {
+      if (!mounted) return;
+      Navigator.of(context).pushReplacementNamed('/login');
     });
   }
 

@@ -1,5 +1,16 @@
 import 'package:flutter/material.dart';
-import '../screens/index.dart';
+
+import '../screens/glpi_history_screen.dart';
+import '../screens/glpi_home_screen.dart';
+import '../screens/glpi_inventory_screen.dart';
+import '../screens/glpi_login_screen.dart';
+import '../screens/glpi_new_receipt_screen.dart';
+import '../screens/glpi_new_user_screen.dart';
+import '../screens/glpi_receipts_screen.dart';
+import '../screens/glpi_settings_screen.dart';
+import '../screens/glpi_users_screen.dart';
+import '../screens/splash_screen.dart';
+import '../screens/survivor_game_screen.dart';
 
 class AppRoutes {
   static const String splash = '/';
@@ -12,7 +23,6 @@ class AppRoutes {
   static const String newUser = '/new_user';
   static const String history = '/history';
   static const String appSettings = '/settings';
-  static const String secretGame = '/secret_game';
   static const String survivorGame = '/survivor_game';
 
   static Route<dynamic> generateRoute(RouteSettings routeSettings) {
@@ -20,25 +30,23 @@ class AppRoutes {
       case splash:
         return MaterialPageRoute(builder: (_) => const SplashScreen());
       case login:
-        return MaterialPageRoute(builder: (_) => const LoginScreen());
+        return MaterialPageRoute(builder: (_) => const GlpiLoginScreen());
       case home:
-        return MaterialPageRoute(builder: (_) => const HomeScreen());
+        return MaterialPageRoute(builder: (_) => const GlpiHomeScreen());
       case receipts:
-        return MaterialPageRoute(builder: (_) => const ReceiptsScreen());
+        return MaterialPageRoute(builder: (_) => const GlpiReceiptsScreen());
       case inventory:
-        return MaterialPageRoute(builder: (_) => const InventoryScreen());
+        return MaterialPageRoute(builder: (_) => const GlpiInventoryScreen());
       case users:
-        return MaterialPageRoute(builder: (_) => const UsersScreen());
+        return MaterialPageRoute(builder: (_) => const GlpiUsersScreen());
       case newReceipt:
-        return MaterialPageRoute(builder: (_) => const NewReceiptScreen());
+        return MaterialPageRoute(builder: (_) => const GlpiNewReceiptScreen());
       case newUser:
-        return MaterialPageRoute(builder: (_) => const NewUserScreen());
+        return MaterialPageRoute(builder: (_) => const GlpiNewUserScreen());
       case history:
-        return MaterialPageRoute(builder: (_) => const HistoryScreen());
+        return MaterialPageRoute(builder: (_) => const GlpiHistoryScreen());
       case appSettings:
-        return MaterialPageRoute(builder: (_) => const SettingsScreen());
-      case secretGame:
-        return MaterialPageRoute(builder: (_) => const SecretGameScreen());
+        return MaterialPageRoute(builder: (_) => const GlpiSettingsScreen());
       case survivorGame:
         return MaterialPageRoute(builder: (_) => const SurvivorGameScreen());
       default:
