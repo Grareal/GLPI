@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../models/glpi_models.dart';
 import '../routes/app_routes.dart';
 import '../services/glpi_api_service.dart';
 import '../services/glpi_auth_service.dart';
@@ -93,61 +92,38 @@ class _GlpiLoginScreenState extends State<GlpiLoginScreen> {
     return Scaffold(
       body: AnimatedBackground(
         child: SafeArea(
-          child: LayoutBuilder(
-            builder: (context, viewport) {
-              if (_loading) {
-                return const Center(child: CircularProgressIndicator());
-              }
-
-              final wide = viewport.maxWidth >= 920;
-
-              if (wide) {
-                return Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 1080),
-                    child: Padding(
-                      padding: const EdgeInsets.all(20),
-                      child: SizedBox(
-                        height: viewport.maxHeight - 40,
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Expanded(
-                              flex: 11,
-                              child: _IntroPanel(theme: theme, compact: false),
-                            ),
-                            const SizedBox(width: 20),
-                            SizedBox(
-                              width: 420,
-                              child: Align(
-                                alignment: Alignment.center,
-                                child: SingleChildScrollView(
-                                  child: _buildLoginCard(context),
-                                ),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1080),
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: _loading
+                    ? const Center(child: CircularProgressIndicator())
+                    : LayoutBuilder(
+                        builder: (context, constraints) {
+                          final wide = constraints.maxWidth >= 920;
+                          return Flex(
+                            direction: wide ? Axis.horizontal : Axis.vertical,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Expanded(
+                                flex: wide ? 11 : 0,
+                                child: _IntroPanel(theme: theme),
                               ),
-                            ),
-                          ],
-                        ),
+                              SizedBox(
+                                width: wide ? 20 : 0,
+                                height: wide ? 0 : 20,
+                              ),
+                              Expanded(
+                                flex: wide ? 9 : 0,
+                                child: _buildLoginCard(context),
+                              ),
+                            ],
+                          );
+                        },
                       ),
-                    ),
-                  ),
-                );
-              }
-
-              return Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 560),
-                  child: ListView(
-                    padding: const EdgeInsets.all(20),
-                    children: [
-                      _IntroPanel(theme: theme, compact: true),
-                      const SizedBox(height: 20),
-                      _buildLoginCard(context),
-                    ],
-                  ),
-                ),
-              );
-            },
+              ),
+            ),
           ),
         ),
       ),
@@ -263,10 +239,9 @@ class _GlpiLoginScreenState extends State<GlpiLoginScreen> {
 }
 
 class _IntroPanel extends StatelessWidget {
-  const _IntroPanel({required this.theme, required this.compact});
+  const _IntroPanel({required this.theme});
 
   final ThemeData theme;
-  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -341,8 +316,7 @@ class _IntroPanel extends StatelessWidget {
             icon: Icons.history_toggle_off_outlined,
             text: 'Bitacora de movimientos y cambios visibles desde historial.',
           ),
-          SizedBox(height: compact ? 10 : 0),
-          if (!compact) const Spacer(),
+          const Spacer(),
           const Wrap(
             spacing: 10,
             runSpacing: 10,
