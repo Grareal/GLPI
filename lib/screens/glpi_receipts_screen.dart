@@ -258,7 +258,7 @@ class _GlpiReceiptsScreenState extends State<GlpiReceiptsScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Eliminar resguardo'),
-        content: Text('Se eliminara el resguardo ${record.code} de GLPI.'),
+        content: Text('Se eliminara el resguardo ${record.code}.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -501,8 +501,8 @@ class _ReceiptCard extends StatelessWidget {
                   (asset) => Chip(
                     label: Text(
                       asset.inventoryNumber.isNotEmpty
-                          ? '${asset.name} (${asset.inventoryNumber})'
-                          : asset.name,
+                          ? '${asset.typeLabel}: ${asset.name} (${asset.inventoryNumber})'
+                          : '${asset.typeLabel}: ${asset.name}',
                     ),
                   ),
                 )

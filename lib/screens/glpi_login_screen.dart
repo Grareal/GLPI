@@ -13,27 +13,65 @@ class GlpiLoginScreen extends StatefulWidget {
   State<GlpiLoginScreen> createState() => _GlpiLoginScreenState();
 }
 
-class _GlpiLoginScreenState extends State<GlpiLoginScreen> {
-  final _serverController = TextEditingController();
-  final _loginController = TextEditingController();
-  final _passwordController = TextEditingController();
+class _GlpiLoginScreenState extends State<GlpiLoginScreen>
+    with TickerProviderStateMixin {
+  late final TextEditingController _usernameController;
+  late final TextEditingController _passwordController;
+  late final AnimationController _logoAnimationController;
+  late final AnimationController _formAnimationController;
+  late final Animation<double> _logoScaleAnimation;
+  late final Animation<Offset> _formSlideAnimation;
 
-  bool _loading = true;
-  bool _submitting = false;
-  bool _hidePassword = true;
+  bool _isLoading = true;
+  bool _isSubmitting = false;
+  bool _obscurePassword = true;
   String? _error;
 
   @override
   void initState() {
     super.initState();
+    _usernameController = TextEditingController();
+    _passwordController = TextEditingController();
+
+    _logoAnimationController = AnimationController(
+      duration: const Duration(milliseconds: 1500),
+      vsync: this,
+    );
+    _formAnimationController = AnimationController(
+      duration: const Duration(milliseconds: 1200),
+      vsync: this,
+    );
+
+    _logoScaleAnimation = Tween<double>(begin: 0.5, end: 1.0).animate(
+      CurvedAnimation(
+        parent: _logoAnimationController,
+        curve: Curves.elasticOut,
+      ),
+    );
+    _formSlideAnimation =
+        Tween<Offset>(begin: const Offset(0, 1), end: Offset.zero).animate(
+          CurvedAnimation(
+            parent: _formAnimationController,
+            curve: Curves.easeOut,
+          ),
+        );
+
+    _logoAnimationController.forward();
+    Future.delayed(const Duration(milliseconds: 500), () {
+      if (mounted) {
+        _formAnimationController.forward();
+      }
+    });
+
     _loadConfig();
   }
 
   @override
   void dispose() {
-    _serverController.dispose();
-    _loginController.dispose();
+    _usernameController.dispose();
     _passwordController.dispose();
+    _logoAnimationController.dispose();
+    _formAnimationController.dispose();
     super.dispose();
   }
 
@@ -41,389 +79,200 @@ class _GlpiLoginScreenState extends State<GlpiLoginScreen> {
     try {
       await GlpiApiService.instance.loadConfig();
       final config = GlpiApiService.instance.config.value;
-      _serverController.text = config.serverUrl;
-      _loginController.text =
+      _usernameController.text =
           config.lastLoginName ?? GlpiApiService.bootstrapLogin;
     } catch (error) {
       _error = error.toString();
     }
 
     if (!mounted) return;
-    setState(() => _loading = false);
+    setState(() => _isLoading = false);
   }
 
-  Future<void> _submit() async {
-    FocusScope.of(context).unfocus();
+  Future<void> _handleLogin() async {
+    if (_usernameController.text.trim().isEmpty ||
+        _passwordController.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Ingresa usuario y contrasena para continuar'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+      return;
+    }
+
     setState(() {
-      _submitting = true;
+      _isSubmitting = true;
       _error = null;
     });
 
     try {
-      final session = await GlpiAuthService.instance.signIn(
-        serverUrl: _serverController.text.trim(),
-        login: _loginController.text.trim(),
+      final config = GlpiApiService.instance.config.value;
+      await GlpiAuthService.instance.signIn(
+        serverUrl: config.serverUrl,
+        login: _usernameController.text.trim(),
         password: _passwordController.text,
       );
+
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Sesion iniciada como ${session.displayName} (${session.roleLabel}).',
-          ),
-          backgroundColor: AppColors.success,
-        ),
-      );
       Navigator.of(context).pushReplacementNamed(AppRoutes.home);
     } catch (error) {
       if (!mounted) return;
       setState(() => _error = error.toString());
     } finally {
       if (mounted) {
-        setState(() => _submitting = false);
+        setState(() => _isSubmitting = false);
       }
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
     return Scaffold(
       body: AnimatedBackground(
         child: SafeArea(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1080),
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: _loading
-                    ? const Center(child: CircularProgressIndicator())
-                    : LayoutBuilder(
-                        builder: (context, constraints) {
-                          final wide = constraints.maxWidth >= 920;
-                          return Flex(
-                            direction: wide ? Axis.horizontal : Axis.vertical,
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Expanded(
-                                flex: wide ? 11 : 0,
-                                child: _IntroPanel(theme: theme),
-                              ),
-                              SizedBox(
-                                width: wide ? 20 : 0,
-                                height: wide ? 0 : 20,
-                              ),
-                              Expanded(
-                                flex: wide ? 9 : 0,
-                                child: _buildLoginCard(context),
+          child: SingleChildScrollView(
+            physics: const BouncingScrollPhysics(),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: Column(
+                children: [
+                  const SizedBox(height: 40),
+                  ScaleTransition(
+                    scale: _logoScaleAnimation,
+                    child: Column(
+                      children: [
+                        Container(
+                          width: 80,
+                          height: 80,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: Colors.white.withValues(alpha: 0.9),
+                            boxShadow: [
+                              BoxShadow(
+                                color: AppColors.primaryBlue.withValues(
+                                  alpha: 0.3,
+                                ),
+                                blurRadius: 20,
+                                offset: const Offset(0, 10),
                               ),
                             ],
-                          );
-                        },
-                      ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildLoginCard(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(28),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.08),
-            blurRadius: 18,
-            offset: const Offset(0, 10),
-          ),
-        ],
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Acceso a gestion de activos',
-            style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Inicia con tu nombre de sesion GLPI. Mientras tu API siga bloqueando credenciales, `pipe / pipelong` entra como super admin operativo.',
-            style: Theme.of(
-              context,
-            ).textTheme.bodyMedium?.copyWith(height: 1.5),
-          ),
-          const SizedBox(height: 24),
-          CustomTextField(
-            label: 'Servidor GLPI',
-            hint: 'http://192.168.0.19',
-            controller: _serverController,
-            prefixIcon: Icons.dns_outlined,
-          ),
-          const SizedBox(height: 16),
-          CustomTextField(
-            label: 'Nombre de inicio de sesion',
-            hint: 'usuario.glpi',
-            controller: _loginController,
-            prefixIcon: Icons.person_outline,
-          ),
-          const SizedBox(height: 16),
-          CustomTextField(
-            label: 'Contrasena',
-            hint: 'Contrasena del usuario',
-            controller: _passwordController,
-            prefixIcon: Icons.lock_outline,
-            obscureText: _hidePassword,
-            suffixIcon: _hidePassword
-                ? Icons.visibility_off_outlined
-                : Icons.visibility_outlined,
-            onSuffixIconPressed: () {
-              setState(() => _hidePassword = !_hidePassword);
-            },
-          ),
-          const SizedBox(height: 18),
-          if (_error != null) ...[
-            _InlineNotice(
-              icon: Icons.info_outline,
-              color: AppColors.error,
-              text: _error!,
-            ),
-            const SizedBox(height: 16),
-          ],
-          CustomButton(
-            label: 'Entrar al panel',
-            onPressed: _submitting ? () {} : _submit,
-            isLoading: _submitting,
-            icon: Icons.login,
-          ),
-          const SizedBox(height: 16),
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: AppColors.primaryBlue.withValues(alpha: 0.08),
-              borderRadius: BorderRadius.circular(18),
-            ),
-            child: const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Acceso recomendado',
-                  style: TextStyle(fontWeight: FontWeight.w700),
-                ),
-                SizedBox(height: 6),
-                Text(
-                  'Super admin bootstrap: usuario `pipe` y contrasena `pipelong`.',
-                  style: TextStyle(height: 1.5),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-          TextButton.icon(
-            onPressed: () {
-              Navigator.of(context).pushNamed(AppRoutes.appSettings);
-            },
-            icon: const Icon(Icons.settings_outlined),
-            label: const Text('Abrir configuracion avanzada'),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _IntroPanel extends StatelessWidget {
-  const _IntroPanel({required this.theme});
-
-  final ThemeData theme;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(28),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF10315A), Color(0xFF156CA8), Color(0xFF22A6D5)],
-        ),
-        borderRadius: BorderRadius.circular(32),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.14),
-              borderRadius: BorderRadius.circular(999),
-            ),
-            child: const Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.shield_outlined, color: Colors.white),
-                SizedBox(width: 10),
-                Text(
-                  'GLPI conectado',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w700,
+                          ),
+                          child: const Icon(
+                            Icons.inventory_2,
+                            size: 40,
+                            color: AppColors.primaryBlue,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          'INVENTORY',
+                          style: Theme.of(context).textTheme.displayMedium
+                              ?.copyWith(
+                                color: Colors.white,
+                                fontWeight: FontWeight.bold,
+                              ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 24),
-          Text(
-            'Activos, usuarios y resguardos en la misma operacion.',
-            style: theme.textTheme.displaySmall?.copyWith(
-              color: Colors.white,
-              fontWeight: FontWeight.w800,
-              height: 1.1,
-            ),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'La app ya trabaja sobre datos reales de GLPI para inventario, asignaciones, historial de movimientos y administracion por rol.',
-            style: theme.textTheme.titleMedium?.copyWith(
-              color: Colors.white.withValues(alpha: 0.90),
-              height: 1.5,
-            ),
-          ),
-          const SizedBox(height: 28),
-          const _FeatureLine(
-            icon: Icons.inventory_2_outlined,
-            text:
-                'Inventario completo de activos con estado, marca, modelo y ubicacion.',
-          ),
-          const _FeatureLine(
-            icon: Icons.assignment_ind_outlined,
-            text:
-                'Nuevo resguardo para asignar equipos a usuarios reales de GLPI.',
-          ),
-          const _FeatureLine(
-            icon: Icons.manage_accounts_outlined,
-            text:
-                'Funciones de administracion reservadas a perfiles super admin.',
-          ),
-          const _FeatureLine(
-            icon: Icons.history_toggle_off_outlined,
-            text: 'Bitacora de movimientos y cambios visibles desde historial.',
-          ),
-          const Spacer(),
-          const Wrap(
-            spacing: 10,
-            runSpacing: 10,
-            children: [
-              _GlassBadge(label: 'Usuarios'),
-              _GlassBadge(label: 'Resguardos'),
-              _GlassBadge(label: 'Inventario'),
-              _GlassBadge(label: 'Historial'),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _FeatureLine extends StatelessWidget {
-  const _FeatureLine({required this.icon, required this.text});
-
-  final IconData icon;
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 42,
-            height: 42,
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.14),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Icon(icon, color: Colors.white),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Text(
-              text,
-              style: const TextStyle(
-                color: Colors.white,
-                height: 1.45,
-                fontSize: 15,
+                  const SizedBox(height: 60),
+                  SlideTransition(
+                    position: _formSlideAnimation,
+                    child: FadeTransition(
+                      opacity: _formAnimationController,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 460),
+                        child: Column(
+                          children: [
+                            Text(
+                              'Bienvenido',
+                              style: Theme.of(context).textTheme.headlineSmall
+                                  ?.copyWith(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              'Inicia sesion para continuar',
+                              style: TextStyle(
+                                color: Colors.white.withValues(alpha: 0.8),
+                                fontSize: 14,
+                              ),
+                            ),
+                            const SizedBox(height: 40),
+                            if (_isLoading)
+                              const Padding(
+                                padding: EdgeInsets.symmetric(vertical: 32),
+                                child: CircularProgressIndicator(
+                                  color: Colors.white,
+                                ),
+                              )
+                            else ...[
+                              CustomTextField(
+                                label: 'Usuario',
+                                hint: 'Ingresa tu usuario',
+                                controller: _usernameController,
+                                prefixIcon: Icons.person,
+                                keyboardType: TextInputType.text,
+                              ),
+                              const SizedBox(height: 20),
+                              CustomTextField(
+                                label: 'Contrasena',
+                                hint: 'Ingresa tu contrasena',
+                                controller: _passwordController,
+                                prefixIcon: Icons.lock,
+                                suffixIcon: _obscurePassword
+                                    ? Icons.visibility_off
+                                    : Icons.visibility,
+                                obscureText: _obscurePassword,
+                                onSuffixIconPressed: () {
+                                  setState(
+                                    () => _obscurePassword = !_obscurePassword,
+                                  );
+                                },
+                              ),
+                              if (_error != null) ...[
+                                const SizedBox(height: 16),
+                                Container(
+                                  width: double.infinity,
+                                  padding: const EdgeInsets.all(14),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withValues(alpha: 0.14),
+                                    borderRadius: BorderRadius.circular(16),
+                                  ),
+                                  child: Text(
+                                    _error!,
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      height: 1.4,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                              const SizedBox(height: 20),
+                              CustomButton(
+                                label: 'Iniciar Sesion',
+                                onPressed: _isSubmitting ? () {} : _handleLogin,
+                                icon: Icons.arrow_forward,
+                                isLoading: _isSubmitting,
+                                backgroundColor: AppColors.primaryBlue,
+                              ),
+                            ],
+                            const SizedBox(height: 20),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 40),
+                ],
               ),
             ),
           ),
-        ],
-      ),
-    );
-  }
-}
-
-class _GlassBadge extends StatelessWidget {
-  const _GlassBadge({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Text(
-        label,
-        style: const TextStyle(
-          color: Colors.white,
-          fontWeight: FontWeight.w700,
         ),
-      ),
-    );
-  }
-}
-
-class _InlineNotice extends StatelessWidget {
-  const _InlineNotice({
-    required this.icon,
-    required this.color,
-    required this.text,
-  });
-
-  final IconData icon;
-  final Color color;
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, color: color),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(text, style: TextStyle(color: color, height: 1.45)),
-          ),
-        ],
       ),
     );
   }

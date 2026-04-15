@@ -12,5 +12,6 @@ export 'receipt_notification_config.dart';
 export 'receipt_pdf_service.dart';
 export 'receipt_service.dart';
 export 'inventory_service.dart';
+export 'performance_service.dart';
 export 'theme_service.dart';
 export 'user_service.dart';

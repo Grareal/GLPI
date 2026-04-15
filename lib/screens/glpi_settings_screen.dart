@@ -4,6 +4,7 @@ import '../models/glpi_models.dart';
 import '../routes/app_routes.dart';
 import '../services/glpi_api_service.dart';
 import '../services/glpi_auth_service.dart';
+import '../services/performance_service.dart';
 import '../services/theme_service.dart';
 import '../themes/app_colors.dart';
 import '../widgets/index.dart';
@@ -97,42 +98,13 @@ class _GlpiSettingsScreenState extends State<GlpiSettingsScreen> {
         SnackBar(
           content: Text(
             currentSession?.authMode == GlpiAuthMode.credentials
-                ? 'Configuracion guardada. Si cambiaste servidor o tokens, el cambio completo aplicara en el siguiente inicio de sesion.'
+                ? 'Configuracion guardada. Algunos cambios se aplicaran por completo en el siguiente inicio de sesion.'
                 : 'Configuracion guardada correctamente.',
           ),
           backgroundColor: AppColors.success,
         ),
       );
       await _loadEntities();
-    } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(error.toString()),
-          backgroundColor: AppColors.error,
-        ),
-      );
-    } finally {
-      if (mounted) {
-        setState(() => _saving = false);
-      }
-    }
-  }
-
-  Future<void> _loginAsPipe() async {
-    setState(() => _saving = true);
-    try {
-      await GlpiApiService.instance.connectAsBootstrapAdmin(
-        serverUrl: _serverController.text.trim(),
-      );
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Sesion super admin pipe iniciada correctamente.'),
-          backgroundColor: AppColors.success,
-        ),
-      );
-      Navigator.of(context).pushReplacementNamed(AppRoutes.home);
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -165,7 +137,7 @@ class _GlpiSettingsScreenState extends State<GlpiSettingsScreen> {
           padding: const EdgeInsets.all(16),
           children: [
             AppHeroHeader(
-              title: 'Conexion y seguridad',
+              title: 'Configuracion general',
               subtitle:
                   'Sesion actual: ${session?.displayName ?? 'Sin sesion'} (${session?.roleLabel ?? 'N/D'}).',
               icon: Icons.settings_outlined,
@@ -206,22 +178,22 @@ class _GlpiSettingsScreenState extends State<GlpiSettingsScreen> {
               child: Column(
                 children: [
                   CustomTextField(
-                    label: 'Servidor GLPI',
+                    label: 'Servidor',
                     hint: 'http://192.168.0.19',
                     controller: _serverController,
                     prefixIcon: Icons.dns_outlined,
                   ),
                   const SizedBox(height: 16),
                   CustomTextField(
-                    label: 'Alias local',
-                    hint: 'Administrador GLPI',
+                    label: 'Nombre visible',
+                    hint: 'Administrador',
                     controller: _aliasController,
                     prefixIcon: Icons.person_outline,
                   ),
                   const SizedBox(height: 16),
                   CustomTextField(
-                    label: 'User token',
-                    hint: 'Token del usuario tecnico',
+                    label: 'Acceso de servicio',
+                    hint: 'Token de acceso',
                     controller: _userTokenController,
                     prefixIcon: Icons.key_outlined,
                     obscureText: _hideUserToken,
@@ -234,8 +206,8 @@ class _GlpiSettingsScreenState extends State<GlpiSettingsScreen> {
                   ),
                   const SizedBox(height: 16),
                   CustomTextField(
-                    label: 'App token',
-                    hint: 'Token de la aplicacion GLPI',
+                    label: 'Llave de aplicacion',
+                    hint: 'Token de aplicacion',
                     controller: _appTokenController,
                     prefixIcon: Icons.vpn_key_outlined,
                     obscureText: _hideAppToken,
@@ -286,6 +258,47 @@ class _GlpiSettingsScreenState extends State<GlpiSettingsScreen> {
                       );
                     },
                   ),
+                  ValueListenableBuilder<bool>(
+                    valueListenable:
+                        PerformanceService.instance.highRefreshEnabled,
+                    builder: (context, enabled, _) {
+                      return SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('Modo 120 FPS'),
+                        subtitle: const Text(
+                          'Solicita una actualizacion mas fluida cuando el dispositivo o navegador soportan alta frecuencia.',
+                        ),
+                        value: enabled,
+                        onChanged: (value) {
+                          PerformanceService.instance.setHighRefreshEnabled(
+                            value,
+                          );
+                        },
+                      );
+                    },
+                  ),
+                  ValueListenableBuilder<bool>(
+                    valueListenable: PerformanceService.instance.showFpsOverlay,
+                    builder: (context, enabled, _) {
+                      return SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('Visualizador de FPS'),
+                        subtitle: ValueListenableBuilder<double>(
+                          valueListenable:
+                              PerformanceService.instance.currentFps,
+                          builder: (context, fps, __) {
+                            return Text(
+                              'Muestra el rendimiento en tiempo real. Actual: ${fps.toStringAsFixed(0)} FPS.',
+                            );
+                          },
+                        ),
+                        value: enabled,
+                        onChanged: (value) {
+                          PerformanceService.instance.setShowFpsOverlay(value);
+                        },
+                      );
+                    },
+                  ),
                   const SizedBox(height: 10),
                   CustomButton(
                     label: 'Guardar configuracion',
@@ -293,38 +306,11 @@ class _GlpiSettingsScreenState extends State<GlpiSettingsScreen> {
                     isLoading: _saving,
                     icon: Icons.save_outlined,
                   ),
-                  const SizedBox(height: 12),
-                  OutlinedButton.icon(
-                    onPressed: _saving ? null : _loginAsPipe,
-                    icon: const Icon(Icons.admin_panel_settings_outlined),
-                    label: const Text('Reconectar como pipe'),
-                  ),
                   const SizedBox(height: 8),
                   OutlinedButton.icon(
                     onPressed: _saving ? null : _signOut,
                     icon: const Icon(Icons.logout),
                     label: const Text('Cerrar sesion'),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-            Container(
-              padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(
-                color: AppColors.warning.withValues(alpha: 0.10),
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: const Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(Icons.info_outline, color: AppColors.warning),
-                  SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      'El login por usuario y contrasena depende de que GLPI tenga habilitada la opcion de credenciales en API. Mientras tanto, pipe funciona como respaldo super admin dentro de la app.',
-                      style: TextStyle(color: AppColors.warning, height: 1.45),
-                    ),
                   ),
                 ],
               ),
@@ -338,11 +324,11 @@ class _GlpiSettingsScreenState extends State<GlpiSettingsScreen> {
   String _authLabel(GlpiAuthMode? authMode) {
     switch (authMode) {
       case GlpiAuthMode.credentials:
-        return 'Credenciales GLPI';
+        return 'Credenciales';
       case GlpiAuthMode.serviceToken:
-        return 'Token de servicio';
+        return 'Servicio';
       case GlpiAuthMode.bootstrap:
-        return 'Bootstrap pipe';
+        return 'Administrador';
       case null:
         return 'Sin sesion';
     }

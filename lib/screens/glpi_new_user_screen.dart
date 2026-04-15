@@ -100,7 +100,7 @@ class _GlpiNewUserScreenState extends State<GlpiNewUserScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Usuario agregado correctamente a GLPI.'),
+          content: Text('Usuario agregado correctamente.'),
           backgroundColor: AppColors.success,
         ),
       );
@@ -131,7 +131,7 @@ class _GlpiNewUserScreenState extends State<GlpiNewUserScreen> {
             const AppHeroHeader(
               title: 'Alta de usuario para resguardos',
               subtitle:
-                  'Crea usuarios reales en GLPI para que despues puedan recibir activos y resguardos.',
+                  'Crea usuarios para que despues puedan recibir activos y resguardos.',
               icon: Icons.person_add_alt_1_outlined,
             ),
             const SizedBox(height: 16),
@@ -149,7 +149,7 @@ class _GlpiNewUserScreenState extends State<GlpiNewUserScreen> {
                     SizedBox(width: 12),
                     Expanded(
                       child: Text(
-                        'Solo un usuario con rol super admin puede dar de alta nuevos usuarios.',
+                        'Solo un usuario con permisos de administracion puede dar de alta nuevos usuarios.',
                         style: TextStyle(
                           color: AppColors.warning,
                           height: 1.45,

@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../game/survivor_audio_service.dart';
 import '../game/survivor_game_defs.dart';
+import '../services/performance_service.dart';
 import '../themes/app_colors.dart';
 
 class SurvivorGameScreen extends StatefulWidget {
@@ -98,6 +99,11 @@ class _SurvivorGameScreenState extends State<SurvivorGameScreen>
   double _contactGrace = 0;
   double _moveSoundAccumulator = 0;
   double _guardPulseAccumulator = 0;
+  double _frameAccumulator = 0;
+  double _briefingPulse = 0;
+  double _briefingFrameAccumulator = 0;
+  double _coinMultiplier = 1;
+  double _incomingDamageMultiplier = 1;
   int _extraProjectiles = 0;
   int _pierceBonus = 0;
   int _orbitalCount = 0;
@@ -122,6 +128,7 @@ class _SurvivorGameScreenState extends State<SurvivorGameScreen>
     _ticker = createTicker(_onTick);
     _loadMetaProgress();
     _configureSystemUi();
+    _ticker.start();
     unawaited(_audio.startMusic());
   }
 
@@ -290,17 +297,36 @@ class _SurvivorGameScreenState extends State<SurvivorGameScreen>
   }
 
   void _onTick(Duration elapsed) {
-    if (_phase != _RunPhase.playing) {
-      _lastElapsed = elapsed;
-      return;
-    }
-
-    final deltaSeconds = min<double>(
+    final rawDelta = min<double>(
       0.033,
       max<double>(0.0, (elapsed - _lastElapsed).inMicroseconds / 1000000),
     );
+
+    if (_phase != _RunPhase.playing) {
+      _briefingFrameAccumulator += rawDelta;
+      if (_phase == _RunPhase.briefing && _briefingFrameAccumulator >= 1 / 24) {
+        _briefingFrameAccumulator = 0;
+        if (mounted) {
+          setState(() {
+            _briefingPulse = elapsed.inMilliseconds / 1000;
+          });
+        }
+      }
+      _lastElapsed = elapsed;
+      _frameAccumulator = 0;
+      return;
+    }
+
     _lastElapsed = elapsed;
-    if (deltaSeconds <= 0 || _arenaSize == Size.zero) return;
+    if (rawDelta <= 0 || _arenaSize == Size.zero) return;
+
+    _frameAccumulator += rawDelta;
+    final targetStep = PerformanceService.instance.highRefreshEnabled.value
+        ? (1 / 120)
+        : (1 / 60);
+    if (_frameAccumulator < targetStep) return;
+    final deltaSeconds = min<double>(0.033, _frameAccumulator);
+    _frameAccumulator = 0;
 
     setState(() {
       _updateGameplay(deltaSeconds);
@@ -347,6 +373,9 @@ class _SurvivorGameScreenState extends State<SurvivorGameScreen>
     _contactGrace = 0;
     _moveSoundAccumulator = 0;
     _guardPulseAccumulator = 0;
+    _frameAccumulator = 0;
+    _coinMultiplier = 1;
+    _incomingDamageMultiplier = 1;
     _extraProjectiles = 0;
     _pierceBonus = 0;
     _orbitalCount = 0;
@@ -394,7 +423,9 @@ class _SurvivorGameScreenState extends State<SurvivorGameScreen>
     _runsPlayed += 1;
     unawaited(_audio.resumeMusic());
     _persistMetaProgress();
-    _ticker.start();
+    if (!_ticker.isActive) {
+      _ticker.start();
+    }
   }
 
   void _updateGameplay(double dt) {
@@ -456,6 +487,10 @@ class _SurvivorGameScreenState extends State<SurvivorGameScreen>
   }
 
   void _spawnEnemies(double dt) {
+    if (_enemies.length >= _maxConcurrentEnemies) {
+      _spawnAccumulator = 0;
+      return;
+    }
     final intensity = 1 + (_displaySeconds / 34);
     final interval = _selectedMode.id == SurvivorModeId.bossRush
         ? max(0.20, 0.58 - (intensity * 0.02))
@@ -469,6 +504,7 @@ class _SurvivorGameScreenState extends State<SurvivorGameScreen>
           ? max(2, packSize ~/ 2)
           : packSize;
       for (var i = 0; i < totalToSpawn; i++) {
+        if (_enemies.length >= _maxConcurrentEnemies) break;
         _spawnEnemy();
       }
     }
@@ -519,6 +555,14 @@ class _SurvivorGameScreenState extends State<SurvivorGameScreen>
       if (_displaySeconds >= 105)
         survivorEnemies.firstWhere(
           (enemy) => enemy.id == SurvivorEnemyId.phantom,
+        ),
+      if (_displaySeconds >= 135)
+        survivorEnemies.firstWhere(
+          (enemy) => enemy.id == SurvivorEnemyId.leaper,
+        ),
+      if (_displaySeconds >= 165)
+        survivorEnemies.firstWhere(
+          (enemy) => enemy.id == SurvivorEnemyId.warden,
         ),
     ];
 
@@ -586,7 +630,9 @@ class _SurvivorGameScreenState extends State<SurvivorGameScreen>
                 max<double>(78, _arenaSize.height * 0.14),
               ),
             ),
-            label: milestone == bossMilestones.last ? 'FINAL BOSS' : 'MINIBOSS',
+            label: milestone == bossMilestones.last
+                ? 'JEFE FINAL'
+                : 'MINI JEFE',
             color: boss.color,
             ttl: 1.8,
             size: 24,
@@ -710,9 +756,42 @@ class _SurvivorGameScreenState extends State<SurvivorGameScreen>
 
         if (enemy.def.ranged && !enemy.def.isBoss && distance < 220) {
           enemy.position -= (toPlayer / distance) * speed * 0.28 * dt;
+          if (enemy.def.id == SurvivorEnemyId.warden) {
+            enemy.position -= (toPlayer / distance) * speed * 0.18 * dt;
+          }
           if (enemy.shootCooldown <= 0) {
-            enemy.shootCooldown = 1.7;
-            _spawnEnemyProjectile(enemy, target: _playerPosition, spread: 0.10);
+            if (enemy.def.id == SurvivorEnemyId.warden) {
+              enemy.shootCooldown = 2.2;
+              for (final spread in const [-0.24, 0.0, 0.24]) {
+                _spawnEnemyProjectile(
+                  enemy,
+                  target: _playerPosition,
+                  spread: spread,
+                );
+              }
+            } else {
+              enemy.shootCooldown = 1.7;
+              _spawnEnemyProjectile(
+                enemy,
+                target: _playerPosition,
+                spread: 0.10,
+              );
+            }
+          }
+        } else if (enemy.def.id == SurvivorEnemyId.leaper) {
+          enemy.position += (toPlayer / distance) * speed * dt;
+          if (distance < 180 && enemy.teleportCooldown <= 0) {
+            enemy.position += (toPlayer / max(distance, 1)) * 84;
+            enemy.teleportCooldown = 2.8;
+            _floatingTexts.add(
+              _FloatingText(
+                position: enemy.position,
+                label: 'SALTO',
+                color: enemy.def.color,
+                ttl: 0.55,
+                size: 12,
+              ),
+            );
           }
         } else if (enemy.def.isBoss) {
           final orbitAngle = atan2(toPlayer.dy, toPlayer.dx) + pi / 2;
@@ -995,8 +1074,9 @@ class _SurvivorGameScreenState extends State<SurvivorGameScreen>
         collected.add(orb);
         switch (orb.kind) {
           case _PickupKind.coin:
-            _runCoins += orb.amount.round();
-            _metaCoins += orb.amount.round();
+            final gained = max<int>(1, (orb.amount * _coinMultiplier).round());
+            _runCoins += gained;
+            _metaCoins += gained;
             unawaited(_audio.playPickup());
             break;
           case _PickupKind.experience:
@@ -1083,6 +1163,15 @@ class _SurvivorGameScreenState extends State<SurvivorGameScreen>
         break;
       case SurvivorUpgradeId.frostPulse:
         _frostPulse = true;
+        break;
+      case SurvivorUpgradeId.salvageLink:
+        _coinMultiplier *= 1.35;
+        _magnetRadius += 26;
+        break;
+      case SurvivorUpgradeId.kineticPlating:
+        _incomingDamageMultiplier *= 0.88;
+        _maxHp += 12;
+        _currentHp = min(_maxHp, _currentHp + 10);
         break;
     }
     _phase = _RunPhase.playing;
@@ -1307,7 +1396,8 @@ class _SurvivorGameScreenState extends State<SurvivorGameScreen>
   void _applyDamage(double amount) {
     if (_dashInvulnerable > 0) return;
 
-    final appliedDamage = amount * _guardDamageReduction;
+    final appliedDamage =
+        amount * _guardDamageReduction * _incomingDamageMultiplier;
     _currentHp -= appliedDamage;
     _floatingTexts.add(
       _FloatingText(
@@ -1438,7 +1528,6 @@ class _SurvivorGameScreenState extends State<SurvivorGameScreen>
   }
 
   void _finishRun({required bool victory}) {
-    _ticker.stop();
     _phase = victory ? _RunPhase.victory : _RunPhase.gameOver;
     _bestSeconds = max(_bestSeconds, _displaySeconds);
     _metaCoins += max(18, (_displaySeconds ~/ 6) + (_kills ~/ 3));
@@ -1465,6 +1554,36 @@ class _SurvivorGameScreenState extends State<SurvivorGameScreen>
     final minutes = total ~/ 60;
     final seconds = total % 60;
     return '${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
+  }
+
+  int get _maxConcurrentEnemies {
+    final smallestSide = min(_arenaSize.width, _arenaSize.height);
+    if (smallestSide <= 430) return 26;
+    if (smallestSide <= 700) return 34;
+    return 46;
+  }
+
+  int get _maxRenderedEnemies {
+    final smallestSide = min(_arenaSize.width, _arenaSize.height);
+    if (smallestSide <= 430) return 18;
+    if (smallestSide <= 700) return 24;
+    return 32;
+  }
+
+  List<_Enemy> get _renderedEnemies {
+    final visible =
+        _enemies
+            .where(
+              (enemy) => _isWorldVisible(enemy.position, margin: _renderMargin),
+            )
+            .toList()
+          ..sort(
+            (a, b) => (a.position - _playerPosition).distanceSquared.compareTo(
+              (b.position - _playerPosition).distanceSquared,
+            ),
+          );
+    if (visible.length <= _maxRenderedEnemies) return visible;
+    return visible.take(_maxRenderedEnemies).toList();
   }
 
   @override
@@ -1532,7 +1651,7 @@ class _SurvivorGameScreenState extends State<SurvivorGameScreen>
             ),
             const SizedBox(height: 6),
             Text(
-              'Roguelite top-down with touch controls, power-up fusion, bosses, soundtrack, and clean meta progression.',
+              'Roguelite de accion con controles tactiles, fusion de power-ups, jefes y progresion optimizada para movil.',
               style: TextStyle(
                 color: Colors.white.withValues(alpha: 0.78),
                 fontSize: constraints.maxWidth < 820 ? 12.5 : 13.5,
@@ -1559,6 +1678,44 @@ class _SurvivorGameScreenState extends State<SurvivorGameScreen>
           child: Stack(
             fit: StackFit.expand,
             children: [
+              Positioned(
+                top: 40 + (sin(_briefingPulse * 0.9) * 18),
+                left: -40 + (cos(_briefingPulse * 0.7) * 24),
+                child: IgnorePointer(
+                  child: Container(
+                    width: 190,
+                    height: 190,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: RadialGradient(
+                        colors: [
+                          _selectedMap.accentColor.withValues(alpha: 0.30),
+                          _selectedMap.accentColor.withValues(alpha: 0.0),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Positioned(
+                bottom: 60 + (cos(_briefingPulse * 0.8) * 20),
+                right: -30 + (sin(_briefingPulse * 0.55) * 22),
+                child: IgnorePointer(
+                  child: Container(
+                    width: 240,
+                    height: 240,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: RadialGradient(
+                        colors: [
+                          _selectedMap.fogColor.withValues(alpha: 0.18),
+                          _selectedMap.fogColor.withValues(alpha: 0.0),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
               Positioned.fill(
                 child: Opacity(
                   opacity: 0.18,
@@ -1665,22 +1822,22 @@ class _SurvivorGameScreenState extends State<SurvivorGameScreen>
       children: [
         _MenuPill(
           icon: Icons.savings_rounded,
-          label: 'Coins',
+          label: 'Monedas',
           value: '$_metaCoins',
         ),
         _MenuPill(
           icon: Icons.timer_outlined,
-          label: 'Best time',
+          label: 'Mejor tiempo',
           value: '${_bestSeconds}s',
         ),
         _MenuPill(
           icon: Icons.close_rounded,
-          label: 'Kills',
+          label: 'Bajas',
           value: '$_lifetimeKills',
         ),
         _MenuPill(
           icon: Icons.rocket_launch_rounded,
-          label: 'Runs',
+          label: 'Partidas',
           value: '$_runsPlayed',
         ),
       ],
@@ -1695,9 +1852,9 @@ class _SurvivorGameScreenState extends State<SurvivorGameScreen>
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const _PanelTitle(
-            title: 'Operators',
+            title: 'Operadores',
             subtitle:
-                'Each character changes the opening weapon, passive, and active skill.',
+                'Cada operador cambia el arma inicial, la pasiva y la habilidad activa.',
           ),
           const SizedBox(height: 14),
           Expanded(
@@ -1759,9 +1916,9 @@ class _SurvivorGameScreenState extends State<SurvivorGameScreen>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const _PanelTitle(
-                  title: 'Maps',
+                  title: 'Mapas',
                   subtitle:
-                      'Each arena has strong identity and clearer combat readability.',
+                      'Cada arena tiene identidad propia y mejor lectura visual del combate.',
                 ),
                 const SizedBox(height: 14),
                 Expanded(
@@ -1792,9 +1949,9 @@ class _SurvivorGameScreenState extends State<SurvivorGameScreen>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const _PanelTitle(
-                  title: 'Modes',
+                  title: 'Modos',
                   subtitle:
-                      'Standard, endless, and boss rush are ready to scale.',
+                      'Elige entre supervivencia, infinito o rush de jefes.',
                 ),
                 const SizedBox(height: 14),
                 Expanded(
@@ -1966,11 +2123,11 @@ class _SurvivorGameScreenState extends State<SurvivorGameScreen>
                   ),
                 ),
                 const SizedBox(height: 16),
-                _InfoLine(label: 'Weapon', value: character.weaponName),
-                _InfoLine(label: 'Passive', value: character.passiveName),
-                _InfoLine(label: 'Skill', value: character.abilityName),
-                _InfoLine(label: 'Mode', value: _selectedMode.title),
-                _InfoLine(label: 'Map', value: _selectedMap.name),
+                _InfoLine(label: 'Arma', value: character.weaponName),
+                _InfoLine(label: 'Pasiva', value: character.passiveName),
+                _InfoLine(label: 'Habilidad', value: character.abilityName),
+                _InfoLine(label: 'Modo', value: _selectedMode.title),
+                _InfoLine(label: 'Mapa', value: _selectedMap.name),
                 const SizedBox(height: 16),
                 Wrap(
                   spacing: 8,
@@ -1981,15 +2138,15 @@ class _SurvivorGameScreenState extends State<SurvivorGameScreen>
                       value: character.baseHp.round().toString(),
                     ),
                     _StatChip(
-                      label: 'Move',
+                      label: 'Mov.',
                       value: character.baseMoveSpeed.round().toString(),
                     ),
                     _StatChip(
-                      label: 'Damage',
+                      label: 'Daño',
                       value: character.baseDamage.round().toString(),
                     ),
                     _StatChip(
-                      label: 'Rate',
+                      label: 'Cadencia',
                       value:
                           '${(1 / character.baseFireCooldown).toStringAsFixed(1)}/s',
                     ),
@@ -2010,7 +2167,7 @@ class _SurvivorGameScreenState extends State<SurvivorGameScreen>
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         const Text(
-                          'Power cores',
+                          'Nucleos de poder',
                           style: TextStyle(
                             color: Colors.white,
                             fontWeight: FontWeight.bold,
@@ -2029,7 +2186,7 @@ class _SurvivorGameScreenState extends State<SurvivorGameScreen>
                       borderRadius: BorderRadius.circular(18),
                     ),
                     child: Text(
-                      'Controls: move on the left, dash and active skill on the right, auto-fire with smart targeting, responsive HUD, soundtrack, and SFX during combat.',
+                      'Controles: movimiento a la izquierda, dash y habilidad a la derecha, auto-disparo inteligente y HUD optimizado para combate movil.',
                       style: TextStyle(
                         color: Colors.white.withValues(alpha: 0.76),
                         fontSize: 12,
@@ -2040,7 +2197,7 @@ class _SurvivorGameScreenState extends State<SurvivorGameScreen>
                 ] else ...[
                   const SizedBox(height: 16),
                   Text(
-                    'Collect 3 equal cores to fuse them into a stronger temporary buff.',
+                    'Reune 3 nucleos iguales para fusionarlos en un buff temporal mas fuerte.',
                     style: TextStyle(
                       color: Colors.white.withValues(alpha: 0.72),
                       fontSize: 12,
@@ -2063,7 +2220,7 @@ class _SurvivorGameScreenState extends State<SurvivorGameScreen>
                     ),
                     icon: const Icon(Icons.play_arrow_rounded),
                     label: Text(
-                      narrow ? 'Deploy' : 'Start run',
+                      narrow ? 'Entrar' : 'Iniciar partida',
                       style: const TextStyle(
                         fontWeight: FontWeight.bold,
                         fontSize: 16,
@@ -2145,20 +2302,20 @@ class _SurvivorGameScreenState extends State<SurvivorGameScreen>
         final topInset = mediaPadding.top + (ultraCompact ? 8.0 : 12.0);
         final bottomInset = max<double>(18.0, mediaPadding.bottom + 12.0);
         final joystickSize = ultraCompact
-            ? 86.0
-            : compactHud
-            ? (isPortrait ? 94.0 : 104.0)
-            : 132.0;
-        final dashSize = ultraCompact
-            ? 52.0
-            : compactHud
-            ? 58.0
-            : 66.0;
-        final abilitySize = ultraCompact
-            ? 66.0
-            : compactHud
             ? 78.0
-            : 88.0;
+            : compactHud
+            ? (isPortrait ? 88.0 : 96.0)
+            : 120.0;
+        final dashSize = ultraCompact
+            ? 48.0
+            : compactHud
+            ? 54.0
+            : 62.0;
+        final abilitySize = ultraCompact
+            ? 60.0
+            : compactHud
+            ? 70.0
+            : 82.0;
         final hudWidth = isPortrait
             ? constraints.maxWidth - leftInset - rightInset
             : min<double>(
@@ -2182,18 +2339,22 @@ class _SurvivorGameScreenState extends State<SurvivorGameScreen>
                       child: OverflowBox(
                         maxWidth: constraints.maxWidth * 1.16,
                         maxHeight: constraints.maxHeight * 1.16,
-                        child: SizedBox(
-                          width: constraints.maxWidth * 1.16,
-                          height: constraints.maxHeight * 1.16,
-                          child: Image.asset(
-                            _selectedMap.backgroundAsset,
-                            fit: BoxFit.cover,
-                            filterQuality: FilterQuality.none,
-                            errorBuilder: (context, error, stackTrace) {
-                              return ColoredBox(
-                                color: _selectedMap.backgroundBottom,
-                              );
-                            },
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                _selectedMap.backgroundTop,
+                                _selectedMap.backgroundBottom,
+                                Color.lerp(
+                                      _selectedMap.backgroundBottom,
+                                      Colors.black,
+                                      0.35,
+                                    ) ??
+                                    _selectedMap.backgroundBottom,
+                              ],
+                            ),
                           ),
                         ),
                       ),
@@ -2260,7 +2421,7 @@ class _SurvivorGameScreenState extends State<SurvivorGameScreen>
                               projectile.radius,
                           child: _ProjectileView(projectile: projectile),
                         ),
-                    for (final enemy in _enemies)
+                    for (final enemy in _renderedEnemies)
                       if (_isWorldVisible(
                         enemy.position,
                         margin: enemy.def.radius + _renderMargin,
@@ -2354,7 +2515,7 @@ class _SurvivorGameScreenState extends State<SurvivorGameScreen>
                 children: [
                   _ActionCooldownButton(
                     icon: Icons.blur_on_rounded,
-                    label: 'Dash',
+                    label: 'Impulso',
                     accent: const Color(0xFF80DEEA),
                     ready: _dashCooldown <= 0,
                     progress: _dashCooldown <= 0
@@ -2456,7 +2617,7 @@ class _SurvivorGameScreenState extends State<SurvivorGameScreen>
                       label: 'XP',
                       value: _experience / max(_experienceToNext, 1),
                       fillColor: const Color(0xFF64B5F6),
-                      trailing: 'Lvl $_level',
+                      trailing: 'Nv. $_level',
                       compact: true,
                     ),
                   ],
@@ -2477,7 +2638,7 @@ class _SurvivorGameScreenState extends State<SurvivorGameScreen>
                         label: 'XP',
                         value: _experience / max(_experienceToNext, 1),
                         fillColor: const Color(0xFF64B5F6),
-                        trailing: 'Lvl $_level',
+                        trailing: 'Nv. $_level',
                       ),
                     ),
                   ],
@@ -2489,19 +2650,19 @@ class _SurvivorGameScreenState extends State<SurvivorGameScreen>
             children: [
               _HudBadge(
                 icon: Icons.flash_on_rounded,
-                label: 'Wave',
+                label: 'Oleada',
                 value: '$_wave',
                 compact: compact,
               ),
               _HudBadge(
                 icon: Icons.auto_graph_rounded,
-                label: 'Score',
+                label: 'Puntaje',
                 value: '$_score',
                 compact: compact,
               ),
               _HudBadge(
                 icon: Icons.savings_rounded,
-                label: 'Coins',
+                label: 'Monedas',
                 value: '$_runCoins',
                 compact: compact,
               ),
@@ -2571,8 +2732,8 @@ class _SurvivorGameScreenState extends State<SurvivorGameScreen>
                       ),
                       Text(
                         _selectedMode.id == SurvivorModeId.endless
-                            ? 'Endless'
-                            : 'Countdown',
+                            ? 'Infinito'
+                            : 'Cuenta atras',
                         style: TextStyle(
                           color: Colors.white.withValues(alpha: 0.72),
                         ),
@@ -2610,8 +2771,8 @@ class _SurvivorGameScreenState extends State<SurvivorGameScreen>
                 ),
                 Text(
                   _selectedMode.id == SurvivorModeId.endless
-                      ? 'Endless'
-                      : 'Countdown',
+                      ? 'Infinito'
+                      : 'Cuenta atras',
                   style: TextStyle(color: Colors.white.withValues(alpha: 0.72)),
                 ),
                 const SizedBox(height: 8),
@@ -2651,7 +2812,7 @@ class _SurvivorGameScreenState extends State<SurvivorGameScreen>
               label: 'XP',
               value: _experience / max(_experienceToNext, 1),
               fillColor: const Color(0xFF64B5F6),
-              trailing: 'Lvl $_level',
+              trailing: 'Nv. $_level',
               compact: true,
             ),
             const SizedBox(height: 8),
@@ -2661,19 +2822,19 @@ class _SurvivorGameScreenState extends State<SurvivorGameScreen>
               children: [
                 _HudBadge(
                   icon: Icons.flash_on_rounded,
-                  label: 'Wave',
+                  label: 'Oleada',
                   value: '$_wave',
                   compact: true,
                 ),
                 _HudBadge(
                   icon: Icons.auto_graph_rounded,
-                  label: 'Score',
+                  label: 'Puntaje',
                   value: '$_score',
                   compact: true,
                 ),
                 _HudBadge(
                   icon: Icons.savings_rounded,
-                  label: 'Coins',
+                  label: 'Monedas',
                   value: '$_runCoins',
                   compact: true,
                 ),
@@ -2727,8 +2888,8 @@ class _SurvivorGameScreenState extends State<SurvivorGameScreen>
                       ),
                       Text(
                         _selectedMode.id == SurvivorModeId.endless
-                            ? 'Endless'
-                            : 'Countdown',
+                            ? 'Infinito'
+                            : 'Cuenta atras',
                         style: TextStyle(
                           color: Colors.white.withValues(alpha: 0.72),
                           fontSize: 11,
@@ -2786,7 +2947,7 @@ class _SurvivorGameScreenState extends State<SurvivorGameScreen>
                         label: 'XP',
                         value: _experience / max(_experienceToNext, 1),
                         fillColor: const Color(0xFF64B5F6),
-                        trailing: 'Lvl $_level',
+                        trailing: 'Nv. $_level',
                         compact: true,
                       ),
                     ],
@@ -2811,8 +2972,8 @@ class _SurvivorGameScreenState extends State<SurvivorGameScreen>
                       ),
                       Text(
                         _selectedMode.id == SurvivorModeId.endless
-                            ? 'Endless'
-                            : 'Countdown',
+                            ? 'Infinito'
+                            : 'Cuenta atras',
                         style: TextStyle(
                           color: Colors.white.withValues(alpha: 0.72),
                           fontSize: 11,
@@ -2841,19 +3002,19 @@ class _SurvivorGameScreenState extends State<SurvivorGameScreen>
               children: [
                 _HudBadge(
                   icon: Icons.flash_on_rounded,
-                  label: 'Wave',
+                  label: 'Oleada',
                   value: '$_wave',
                   compact: true,
                 ),
                 _HudBadge(
                   icon: Icons.auto_graph_rounded,
-                  label: 'Score',
+                  label: 'Puntaje',
                   value: '$_score',
                   compact: true,
                 ),
                 _HudBadge(
                   icon: Icons.savings_rounded,
-                  label: 'Coins',
+                  label: 'Monedas',
                   value: '$_runCoins',
                   compact: true,
                 ),
@@ -2949,7 +3110,7 @@ class _SurvivorGameScreenState extends State<SurvivorGameScreen>
                     width: 180,
                     child: FilledButton(
                       onPressed: _togglePause,
-                      child: const Text('Continue'),
+                      child: const Text('Continuar'),
                     ),
                   ),
                 ],
@@ -3041,7 +3202,7 @@ class _SurvivorGameScreenState extends State<SurvivorGameScreen>
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                victory ? 'Victory' : 'Game Over',
+                victory ? 'Victoria' : 'Fin de partida',
                 style: TextStyle(
                   color: victory ? const Color(0xFFB2FF59) : Colors.white,
                   fontSize: 30,
@@ -3070,7 +3231,7 @@ class _SurvivorGameScreenState extends State<SurvivorGameScreen>
                   ),
                   _MenuPill(
                     icon: Icons.close_rounded,
-                    label: 'Kills',
+                    label: 'Bajas',
                     value: '$_kills',
                   ),
                   _MenuPill(
@@ -3110,7 +3271,7 @@ class _SurvivorGameScreenState extends State<SurvivorGameScreen>
                         });
                         _startRun();
                       },
-                      child: const Text('Play again'),
+                      child: const Text('Jugar de nuevo'),
                     ),
                   ),
                 ],
@@ -3412,7 +3573,7 @@ class _CharacterCard extends StatelessWidget {
                                 Text(
                                   unlocked
                                       ? character.weaponName
-                                      : 'Tap to unlock',
+                                      : 'Toca para desbloquear',
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
@@ -3457,7 +3618,9 @@ class _CharacterCard extends StatelessWidget {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              unlocked ? character.weaponName : 'Tap to unlock',
+                              unlocked
+                                  ? character.weaponName
+                                  : 'Toca para desbloquear',
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
@@ -3882,25 +4045,7 @@ class _ArenaPainter extends CustomPainter {
   }
 
   void _paintAmbientParticles(Canvas canvas, Size size, Rect viewport) {
-    const cellSize = 72.0;
-    final paint = Paint()..color = map.accentColor.withValues(alpha: 0.22);
-    final minX = (viewport.left / cellSize).floor() - 1;
-    final maxX = (viewport.right / cellSize).ceil() + 1;
-    final minY = (viewport.top / cellSize).floor() - 1;
-    final maxY = (viewport.bottom / cellSize).ceil() + 1;
-
-    for (var cellX = minX; cellX <= maxX; cellX++) {
-      for (var cellY = minY; cellY <= maxY; cellY++) {
-        final roll = _noise01(cellX, cellY, 19);
-        if (roll < 0.42) continue;
-        final world = Offset(
-          (cellX * cellSize) + (_noise01(cellX, cellY, 23) * cellSize),
-          (cellY * cellSize) + (_noise01(cellX, cellY, 29) * cellSize),
-        );
-        final screen = world - cameraOffset;
-        canvas.drawCircle(screen, roll > 0.84 ? 1.8 : 1.15, paint);
-      }
-    }
+    return;
   }
 
   void _paintMapDecorations(Canvas canvas, Size size, Rect viewport) {
@@ -4037,6 +4182,20 @@ class _ArenaPainter extends CustomPainter {
       );
       canvas.drawCircle(center + offset, 1.8, sporePaint);
     }
+
+    final stonePaint = Paint()
+      ..color = Colors.black.withValues(alpha: 0.16 + (density * 0.12));
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromCenter(
+          center: center + const Offset(14, 24),
+          width: 24 + (_noise01(cellX, cellY, 73) * 28),
+          height: 12 + (_noise01(cellX, cellY, 79) * 10),
+        ),
+        const Radius.circular(8),
+      ),
+      stonePaint,
+    );
   }
 
   void _paintLabDecoration(
@@ -4087,6 +4246,20 @@ class _ArenaPainter extends CustomPainter {
       center + const Offset(-14, -2),
       center + const Offset(-4, -12),
       sparkPaint,
+    );
+
+    final columnPaint = Paint()
+      ..color = Colors.black.withValues(alpha: 0.14 + (density * 0.10));
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromCenter(
+          center: center + const Offset(-22, 18),
+          width: 18 + (_noise01(cellX, cellY, 83) * 12),
+          height: 36 + (_noise01(cellX, cellY, 89) * 26),
+        ),
+        const Radius.circular(7),
+      ),
+      columnPaint,
     );
   }
 

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../models/glpi_models.dart';
 import '../routes/app_routes.dart';
 import '../services/glpi_api_service.dart';
 import '../services/glpi_auth_service.dart';
@@ -59,15 +58,48 @@ class _GlpiHomeScreenState extends State<GlpiHomeScreen> {
     }
   }
 
-  Future<void> _logout() async {
-    await GlpiAuthService.instance.signOut();
-    if (!mounted) return;
-    Navigator.of(context).pushReplacementNamed(AppRoutes.login);
+  void _navigateTo(String route) async {
+    final result = await Navigator.of(context).pushNamed(route);
+    if (result != null && mounted) {
+      _loadDashboard();
+    }
+  }
+
+  void _logout() {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Cerrar sesion'),
+        content: const Text('Estas seguro de que deseas cerrar sesion?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancelar'),
+          ),
+          TextButton(
+            onPressed: () async {
+              Navigator.pop(context);
+              final navigator = Navigator.of(this.context);
+              await GlpiAuthService.instance.signOut();
+              navigator.pushReplacementNamed(AppRoutes.login);
+            },
+            child: const Text(
+              'Cerrar sesion',
+              style: TextStyle(color: AppColors.error),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final now = DateTime.now();
+    final dayOfWeek = _getDayOfWeek(now.weekday);
+    final monthName = _getMonthName(now.month);
     final session = GlpiApiService.instance.session.value;
+
     if (session == null) {
       Future.microtask(() {
         if (!mounted) return;
@@ -76,181 +108,351 @@ class _GlpiHomeScreenState extends State<GlpiHomeScreen> {
       return const Scaffold(body: SizedBox.shrink());
     }
 
-    final features = <_HomeFeature>[
-      _HomeFeature(
-        title: 'Inventario',
-        subtitle: 'Consulta y administra todos los activos',
-        icon: Icons.inventory_2_outlined,
-        color: const Color(0xFF0F6CAB),
-        route: AppRoutes.inventory,
-      ),
-      _HomeFeature(
-        title: 'Resguardos',
-        subtitle: 'Busca por nombre, codigo o usuario',
-        icon: Icons.assignment_ind_outlined,
-        color: const Color(0xFF008C72),
-        route: AppRoutes.receipts,
-      ),
-      _HomeFeature(
-        title: 'Nuevo resguardo',
-        subtitle: 'Asigna activos a usuarios desde GLPI',
-        icon: Icons.note_add_outlined,
-        color: const Color(0xFFBC6A00),
-        route: AppRoutes.newReceipt,
-        enabled: session.canManageReceipts || session.isSuperAdmin,
-      ),
-      _HomeFeature(
-        title: 'Usuarios',
-        subtitle: 'Consulta usuarios y sus datos de operacion',
-        icon: Icons.groups_2_outlined,
-        color: const Color(0xFF5A4FCF),
-        route: AppRoutes.users,
-      ),
-      _HomeFeature(
-        title: 'Nuevo usuario',
-        subtitle: 'Solo super admin puede dar de alta',
-        icon: Icons.person_add_alt_1_outlined,
-        color: const Color(0xFFAA335C),
-        route: AppRoutes.newUser,
-        enabled: session.canManageUsers || session.isSuperAdmin,
-      ),
-      _HomeFeature(
-        title: 'Historial',
-        subtitle: 'Movimientos, cambios y responsables',
-        icon: Icons.history_toggle_off_outlined,
-        color: const Color(0xFF2C6B5E),
-        route: AppRoutes.history,
-      ),
-      _HomeFeature(
-        title: 'Configuracion',
-        subtitle: 'Servidor, tokens, entidad y sesion',
-        icon: Icons.settings_outlined,
-        color: const Color(0xFF374151),
-        route: AppRoutes.appSettings,
-      ),
-      _HomeFeature(
-        title: 'Abyss Survivor',
-        subtitle: 'Unico apartado arcade disponible',
-        icon: Icons.sports_esports_outlined,
-        color: const Color(0xFF1B1F3B),
-        route: AppRoutes.survivorGame,
-      ),
-    ];
+    final canManageUsers = session.canManageUsers || session.isSuperAdmin;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Panel de gestion GLPI'),
+        title: const Text('Panel Principal'),
+        centerTitle: true,
         actions: [
           IconButton(
-            onPressed: _loadDashboard,
             icon: const Icon(Icons.refresh),
+            onPressed: _loadDashboard,
             tooltip: 'Actualizar',
           ),
           IconButton(
-            onPressed: _logout,
             icon: const Icon(Icons.logout),
+            onPressed: _logout,
             tooltip: 'Cerrar sesion',
           ),
         ],
       ),
       body: AnimatedBackground(
-        child: RefreshIndicator(
-          onRefresh: _loadDashboard,
-          child: ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              AppHeroHeader(
-                title: 'Gestion de activos y resguardos',
-                subtitle:
-                    '${session.displayName} inicio sesion como ${session.roleLabel} en ${session.activeEntityName}.',
-                icon: Icons.hub_outlined,
-              ),
-              const SizedBox(height: 16),
-              Wrap(
-                spacing: 10,
-                runSpacing: 10,
-                children: [
-                  AppHeaderBadge(
-                    icon: Icons.verified_user_outlined,
-                    label: session.roleLabel,
+        child: SafeArea(
+          child: SingleChildScrollView(
+            physics: const BouncingScrollPhysics(),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Bienvenido de nuevo,',
+                                style: TextStyle(
+                                  color: Colors.white.withValues(alpha: 0.8),
+                                  fontSize: 14,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                session.displayName,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                session.roleLabel,
+                                style: TextStyle(
+                                  color: Colors.white.withValues(alpha: 0.82),
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ],
+                          ),
+                          Container(
+                            width: 50,
+                            height: 50,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: Colors.white.withValues(alpha: 0.2),
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.3),
+                                width: 2,
+                              ),
+                            ),
+                            child: const Icon(
+                              Icons.person,
+                              color: Colors.white,
+                              size: 24,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 20),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 12,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.2),
+                            width: 1,
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              '$dayOfWeek, $monthName ${now.day}',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                            Row(
+                              children: [
+                                Text(
+                                  session.activeEntityName,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                const Icon(
+                                  Icons.calendar_today,
+                                  color: Colors.white,
+                                  size: 14,
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
-                  AppHeaderBadge(
-                    icon: Icons.login_outlined,
-                    label: session.loginName,
-                  ),
-                  AppHeaderBadge(
-                    icon: Icons.route_outlined,
-                    label: _authModeLabel(session.authMode),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              if (session.isSuperAdmin)
-                const _StatusBanner(
-                  icon: Icons.admin_panel_settings_outlined,
-                  color: AppColors.success,
-                  text:
-                      'Tienes permisos de super admin para crear, editar y borrar usuarios, activos y resguardos.',
-                )
-              else
-                _StatusBanner(
-                  icon: Icons.manage_accounts_outlined,
-                  color: AppColors.warning,
-                  text:
-                      'Tu perfil actual puede consultar informacion, pero las acciones administrativas dependen de los permisos GLPI del perfil ${session.profileName}.',
                 ),
-              const SizedBox(height: 18),
-              _DashboardStrip(
-                assets: _assets,
-                users: _users,
-                resguardos: _resguardos,
-                loading: _loading,
-              ),
-              const SizedBox(height: 20),
-              if (_error != null) ...[
-                _StatusBanner(
-                  icon: Icons.error_outline,
-                  color: AppColors.error,
-                  text: _error!,
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 40),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Opciones principales',
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      Wrap(
+                        spacing: 10,
+                        runSpacing: 10,
+                        children: [
+                          AppHeaderBadge(
+                            icon: Icons.inventory_2_outlined,
+                            label: _loading ? '...' : '$_assets activos',
+                          ),
+                          AppHeaderBadge(
+                            icon: Icons.group_outlined,
+                            label: _loading ? '...' : '$_users usuarios',
+                          ),
+                          AppHeaderBadge(
+                            icon: Icons.assignment_outlined,
+                            label: _loading ? '...' : '$_resguardos resguardos',
+                          ),
+                        ],
+                      ),
+                      if (_error != null) ...[
+                        const SizedBox(height: 16),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          child: Text(
+                            _error!,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              height: 1.4,
+                            ),
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 20),
+                      GridView.count(
+                        crossAxisCount: 2,
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        mainAxisSpacing: 16,
+                        crossAxisSpacing: 16,
+                        children: [
+                          AnimatedMenuItem(
+                            title: 'Nuevo Resguardo',
+                            subtitle: 'Crear una nueva asignacion',
+                            icon: Icons.receipt_long,
+                            iconColor: Colors.white,
+                            backgroundColor: const Color(0xFF26C6DA),
+                            onTap: () => _navigateTo(AppRoutes.newReceipt),
+                          ),
+                          AnimatedMenuItem(
+                            title: 'Usuarios',
+                            subtitle: 'Gestionar usuarios',
+                            icon: Icons.group,
+                            iconColor: Colors.white,
+                            backgroundColor: const Color(0xFFF59E42),
+                            onTap: () => _navigateTo(AppRoutes.users),
+                          ),
+                          AnimatedMenuItem(
+                            title: 'Resguardos',
+                            subtitle: 'Ver todos los registros',
+                            icon: Icons.storage,
+                            iconColor: Colors.white,
+                            backgroundColor: const Color(0xFF2C3E50),
+                            onTap: () => _navigateTo(AppRoutes.receipts),
+                          ),
+                          AnimatedMenuItem(
+                            title: 'Nuevo Usuario',
+                            subtitle: canManageUsers
+                                ? 'Agregar usuario'
+                                : 'Acceso restringido',
+                            icon: Icons.person_add,
+                            iconColor: Colors.white,
+                            backgroundColor: const Color(0xFF3D5A80),
+                            onTap: () => _navigateTo(AppRoutes.newUser),
+                          ),
+                          AnimatedMenuItem(
+                            title: 'Inventario',
+                            subtitle: 'Gestionar inventario',
+                            icon: Icons.inventory_2,
+                            iconColor: Colors.white,
+                            backgroundColor: const Color(0xFF5E7B8C),
+                            onTap: () => _navigateTo(AppRoutes.inventory),
+                          ),
+                          AnimatedMenuItem(
+                            title: 'Historial',
+                            subtitle: 'Ver actividades',
+                            icon: Icons.history,
+                            iconColor: Colors.white,
+                            backgroundColor: const Color(0xFF7B68A6),
+                            onTap: () => _navigateTo(AppRoutes.history),
+                          ),
+                          AnimatedMenuItem(
+                            title: 'Abyss Survivor',
+                            subtitle: 'Modo arcade',
+                            icon: Icons.auto_awesome_motion_rounded,
+                            iconColor: Colors.white,
+                            backgroundColor: const Color(0xFF1D3557),
+                            onTap: () => _navigateTo(AppRoutes.survivorGame),
+                          ),
+                          AnimatedMenuItem(
+                            title: 'Configuracion',
+                            subtitle: 'Preferencias',
+                            icon: Icons.settings,
+                            iconColor: Colors.white,
+                            backgroundColor: const Color(0xFF1D3557),
+                            onTap: () => _navigateTo(AppRoutes.appSettings),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
-                const SizedBox(height: 18),
               ],
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  final width = constraints.maxWidth;
-                  final crossAxisCount = width >= 1100
-                      ? 4
-                      : width >= 760
-                      ? 3
-                      : 2;
-
-                  return GridView.builder(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    itemCount: features.length,
-                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: crossAxisCount,
-                      crossAxisSpacing: 14,
-                      mainAxisSpacing: 14,
-                      childAspectRatio: width < 560 ? 1.04 : 1.12,
+            ),
+          ),
+        ),
+      ),
+      drawer: Drawer(
+        child: Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [AppColors.primaryBlue, AppColors.secondaryBlue],
+            ),
+          ),
+          child: ListView(
+            padding: EdgeInsets.zero,
+            children: [
+              DrawerHeader(
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [AppColors.primaryDark, AppColors.primaryBlue],
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    Container(
+                      width: 60,
+                      height: 60,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Colors.white.withValues(alpha: 0.2),
+                        border: Border.all(color: Colors.white, width: 2),
+                      ),
+                      child: const Icon(
+                        Icons.person,
+                        color: Colors.white,
+                        size: 32,
+                      ),
                     ),
-                    itemBuilder: (context, index) {
-                      final feature = features[index];
-                      return _FeatureCard(
-                        feature: feature,
-                        onTap: feature.enabled
-                            ? () async {
-                                final result = await Navigator.of(
-                                  context,
-                                ).pushNamed(feature.route);
-                                if (result != null) {
-                                  await _loadDashboard();
-                                }
-                              }
-                            : null,
-                      );
-                    },
-                  );
+                    const SizedBox(height: 12),
+                    Text(
+                      session.displayName,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      session.roleLabel,
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.8),
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              _DrawerItem(
+                icon: Icons.home,
+                title: 'Inicio',
+                onTap: () => Navigator.pop(context),
+              ),
+              _DrawerItem(
+                icon: Icons.settings,
+                title: 'Configuracion',
+                onTap: () => _navigateTo(AppRoutes.appSettings),
+              ),
+              _DrawerItem(
+                icon: Icons.auto_awesome_motion_rounded,
+                title: 'Abyss Survivor',
+                onTap: () => _navigateTo(AppRoutes.survivorGame),
+              ),
+              const Divider(color: Colors.white24, height: 20),
+              _DrawerItem(
+                icon: Icons.logout,
+                title: 'Cerrar sesion',
+                onTap: () async {
+                  final navigator = Navigator.of(context);
+                  await GlpiAuthService.instance.signOut();
+                  navigator.pushReplacementNamed(AppRoutes.login);
                 },
               ),
             ],
@@ -260,240 +462,53 @@ class _GlpiHomeScreenState extends State<GlpiHomeScreen> {
     );
   }
 
-  String _authModeLabel(GlpiAuthMode authMode) {
-    switch (authMode) {
-      case GlpiAuthMode.credentials:
-        return 'Credenciales';
-      case GlpiAuthMode.serviceToken:
-        return 'Token de servicio';
-      case GlpiAuthMode.bootstrap:
-        return 'Bootstrap pipe';
-    }
+  String _getDayOfWeek(int weekday) {
+    const days = ['Lun', 'Mar', 'Mie', 'Jue', 'Vie', 'Sab', 'Dom'];
+    return days[weekday - 1];
+  }
+
+  String _getMonthName(int month) {
+    const months = [
+      'Ene',
+      'Feb',
+      'Mar',
+      'Abr',
+      'May',
+      'Jun',
+      'Jul',
+      'Ago',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dic',
+    ];
+    return months[month - 1];
   }
 }
 
-class _DashboardStrip extends StatelessWidget {
-  const _DashboardStrip({
-    required this.assets,
-    required this.users,
-    required this.resguardos,
-    required this.loading,
-  });
-
-  final int assets;
-  final int users;
-  final int resguardos;
-  final bool loading;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(24),
-      ),
-      child: Row(
-        children: [
-          _CounterTile(
-            icon: Icons.inventory_2_outlined,
-            label: 'Activos',
-            value: loading ? '...' : '$assets',
-          ),
-          _DividerLine(),
-          _CounterTile(
-            icon: Icons.group_outlined,
-            label: 'Usuarios',
-            value: loading ? '...' : '$users',
-          ),
-          _DividerLine(),
-          _CounterTile(
-            icon: Icons.assignment_outlined,
-            label: 'Resguardos',
-            value: loading ? '...' : '$resguardos',
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _CounterTile extends StatelessWidget {
-  const _CounterTile({
-    required this.icon,
-    required this.label,
-    required this.value,
-  });
-
+class _DrawerItem extends StatelessWidget {
   final IconData icon;
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: Column(
-        children: [
-          Icon(icon, color: AppColors.primaryBlue, size: 28),
-          const SizedBox(height: 10),
-          Text(
-            value,
-            style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 4),
-          Text(label),
-        ],
-      ),
-    );
-  }
-}
-
-class _DividerLine extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 1,
-      height: 74,
-      margin: const EdgeInsets.symmetric(horizontal: 12),
-      color: AppColors.primaryBlue.withValues(alpha: 0.12),
-    );
-  }
-}
-
-class _FeatureCard extends StatelessWidget {
-  const _FeatureCard({required this.feature, this.onTap});
-
-  final _HomeFeature feature;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final enabled = onTap != null;
-
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(24),
-      child: Ink(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(24),
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [feature.color, feature.color.withValues(alpha: 0.82)],
-          ),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(18),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    width: 52,
-                    height: 52,
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.16),
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Icon(feature.icon, color: Colors.white, size: 28),
-                  ),
-                  const Spacer(),
-                  if (!enabled)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.20),
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: const Text(
-                        'Restringido',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-              const Spacer(),
-              Text(
-                feature.title,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                feature.subtitle,
-                maxLines: 3,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: Colors.white.withValues(alpha: enabled ? 0.88 : 0.70),
-                  height: 1.45,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _StatusBanner extends StatelessWidget {
-  const _StatusBanner({
-    required this.icon,
-    required this.color,
-    required this.text,
-  });
-
-  final IconData icon;
-  final Color color;
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, color: color),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(text, style: TextStyle(color: color, height: 1.45)),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _HomeFeature {
-  const _HomeFeature({
-    required this.title,
-    required this.subtitle,
-    required this.icon,
-    required this.color,
-    required this.route,
-    this.enabled = true,
-  });
-
   final String title;
-  final String subtitle;
-  final IconData icon;
-  final Color color;
-  final String route;
-  final bool enabled;
+  final VoidCallback onTap;
+
+  const _DrawerItem({
+    required this.icon,
+    required this.title,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      leading: Icon(icon, color: Colors.white.withValues(alpha: 0.8)),
+      title: Text(
+        title,
+        style: TextStyle(
+          color: Colors.white.withValues(alpha: 0.9),
+          fontWeight: FontWeight.w500,
+        ),
+      ),
+      onTap: onTap,
+    );
+  }
 }

@@ -43,6 +43,15 @@ class GlpiApiService {
     } else if (decoded is Map) {
       config.value = GlpiConfig.fromJson(Map<String, dynamic>.from(decoded));
     }
+
+    final migratedConfig = config.value;
+    if (storedJson != jsonEncode(migratedConfig.toJson())) {
+      final preferences = await SharedPreferences.getInstance();
+      await preferences.setString(
+        _configKey,
+        jsonEncode(migratedConfig.toJson()),
+      );
+    }
   }
 
   Future<void> saveConfig(GlpiConfig newConfig) async {
@@ -113,19 +122,41 @@ class GlpiApiService {
       throw const GlpiApiException('Falta el App-Token de GLPI.');
     }
 
-    final resolvedApiUrl = await _discoverApiUrl(workingConfig);
     final basicAuth = base64Encode(
       utf8.encode('${login.trim()}:${password.trim()}'),
     );
 
     try {
-      final sessionPayload = await _performRequest(
-        method: 'GET',
-        url: '$resolvedApiUrl/initSession?get_full_session=true',
-        configOverride: workingConfig,
-        authorizationHeader: 'Basic $basicAuth',
-        allowWithoutSession: true,
-      );
+      GlpiApiException? lastError;
+      String? resolvedApiUrl;
+      dynamic sessionPayload;
+
+      for (final candidate in _buildApiCandidates(workingConfig.serverUrl)) {
+        try {
+          final payload = await _performRequest(
+            method: 'GET',
+            url: '$candidate/initSession?get_full_session=true',
+            configOverride: workingConfig,
+            authorizationHeader: 'Basic $basicAuth',
+            allowWithoutSession: true,
+          );
+          final token = _extractSessionToken(payload);
+          if (token.isNotEmpty) {
+            resolvedApiUrl = candidate;
+            sessionPayload = payload;
+            break;
+          }
+        } on GlpiApiException catch (error) {
+          lastError = error;
+        }
+      }
+
+      if (resolvedApiUrl == null || sessionPayload == null) {
+        throw lastError ??
+            const GlpiApiException(
+              'No fue posible abrir sesion con las credenciales proporcionadas.',
+            );
+      }
 
       final builtSession = _buildSession(
         apiUrl: resolvedApiUrl,
@@ -144,7 +175,7 @@ class GlpiApiService {
     } on GlpiApiException catch (error) {
       if (error.statusCode == 400 || error.statusCode == 401) {
         throw const GlpiApiException(
-          'GLPI rechazo el login por credenciales. Activa "Enable login credentials" en Setup > General > API para permitir nombre de usuario y contrasena.',
+          'No fue posible iniciar sesion. Verifica usuario, contrasena y configuracion del servidor.',
         );
       }
       rethrow;
@@ -248,8 +279,7 @@ class GlpiApiService {
   }) async {
     final response = await _performRequest(
       method: 'GET',
-      url:
-          '$_sessionApiUrl/$itemType/?range=$start-$end&expand_dropdowns=true',
+      url: '$_sessionApiUrl/$itemType/?range=$start-$end&expand_dropdowns=true',
     );
     if (response is Map<String, dynamic> && response['value'] is List) {
       return (response['value'] as List)
@@ -530,15 +560,37 @@ class GlpiApiService {
     if (!cleaned.startsWith('http://') && !cleaned.startsWith('https://')) {
       cleaned = 'http://$cleaned';
     }
-    if (cleaned.endsWith('/apirest.php') || cleaned.contains('/api.php/v1')) {
-      return [cleaned];
+
+    final candidates = <String>[];
+
+    void addCandidate(String value) {
+      final normalized = value.replaceAll(RegExp(r'\/+$'), '');
+      if (normalized.isNotEmpty && !candidates.contains(normalized)) {
+        candidates.add(normalized);
+      }
     }
-    return [
-      '$cleaned/apirest.php',
-      '$cleaned/glpi/apirest.php',
-      '$cleaned/api.php/v1',
-      '$cleaned/glpi/api.php/v1',
-    ];
+
+    addCandidate(cleaned);
+
+    final withoutApiRest = cleaned.replaceFirst(RegExp(r'/apirest\.php$'), '');
+    final withoutApiV1 = cleaned.replaceFirst(RegExp(r'/api\.php/v1$'), '');
+
+    final bases = <String>{
+      cleaned,
+      withoutApiRest,
+      withoutApiV1,
+      withoutApiRest.replaceFirst(RegExp(r'/glpi$'), ''),
+      withoutApiV1.replaceFirst(RegExp(r'/glpi$'), ''),
+    };
+
+    for (final base in bases.where((value) => value.isNotEmpty)) {
+      addCandidate('$base/apirest.php');
+      addCandidate('$base/glpi/apirest.php');
+      addCandidate('$base/api.php/v1');
+      addCandidate('$base/glpi/api.php/v1');
+    }
+
+    return candidates;
   }
 
   GlpiSession _buildSession({

@@ -10,7 +10,7 @@ class GlpiTicketsRepository {
     final items = await GlpiApiService.instance.listItems(
       'Ticket',
       start: 0,
-      end: 400,
+      end: 150,
     );
     return items.map(TicketRecord.fromMap).toList()
       ..sort((a, b) => b.id.compareTo(a.id));
@@ -18,54 +18,19 @@ class GlpiTicketsRepository {
 
   Future<List<ResguardoRecord>> fetchResguardos() async {
     final tickets = await fetchTickets();
-    final resguardos = <ResguardoRecord>[];
+    final candidates = tickets
+        .where(
+          (ticket) =>
+              ticket.title.contains('RES-') ||
+              ticket.description.contains('[RESGUARDO]'),
+        )
+        .toList();
 
-    for (final ticket in tickets) {
-      if (!ticket.title.contains('RES-') &&
-          !ticket.description.contains('[RESGUARDO]')) {
-        continue;
-      }
-
-      final linkedItems = await GlpiApiService.instance.getChildItems(
-        itemType: 'Ticket',
-        id: ticket.id,
-        relation: 'Item_Ticket',
-      );
-
-      final assetLinks = linkedItems.map((item) {
-        final name =
-            item['items_id_dropdown']?.toString() ??
-            item['items_id']?.toString() ??
-            'Activo';
-        return ResguardoAssetLink(
-          linkId: int.tryParse(item['id'].toString()) ?? 0,
-          assetId: int.tryParse(item['items_id'].toString()) ?? 0,
-          name: name,
-          serial: item['serial']?.toString() ?? '',
-          inventoryNumber: item['otherserial']?.toString() ?? '',
-        );
-      }).toList();
-
-      final fields = _parseResguardoFields(ticket.description);
-      resguardos.add(
-        ResguardoRecord(
-          ticket: ticket,
-          code: fields['Codigo'] ?? _extractCode(ticket.title),
-          movementType: fields['Tipo de movimiento'] ?? 'Asignacion',
-          loanType: fields['Tipo de prestamo'] ?? 'Interno',
-          location: fields['Ubicacion'] ?? '',
-          department: fields['Departamento'] ?? '',
-          position: fields['Puesto'] ?? '',
-          site: fields['Sede'] ?? '',
-          company: fields['Empresa'] ?? '',
-          approvedBy: fields['Aprobado por'] ?? '',
-          returnDate: fields['Fecha devolucion'] ?? '',
-          observations: fields['Observaciones'] ?? '',
-          assetLinks: assetLinks,
-        ),
-      );
-    }
-
+    final results = await Future.wait(
+      candidates.map(_buildResguardoRecord),
+      eagerError: false,
+    );
+    final resguardos = results.whereType<ResguardoRecord>().toList();
     return resguardos..sort((a, b) => b.ticket.id.compareTo(a.ticket.id));
   }
 
@@ -117,10 +82,10 @@ class GlpiTicketsRepository {
     for (final asset in assets) {
       await GlpiApiService.instance.createItem('Item_Ticket', {
         'tickets_id': ticketId,
-        'itemtype': 'Computer',
+        'itemtype': asset.itemType,
         'items_id': asset.id,
       });
-      await GlpiApiService.instance.updateItem('Computer', asset.id, {
+      await GlpiApiService.instance.updateItem(asset.itemType, asset.id, {
         'users_id': requesterUserId,
       });
     }
@@ -217,5 +182,78 @@ class GlpiTicketsRepository {
     final stamp =
         '${now.year}${now.month.toString().padLeft(2, '0')}${now.day.toString().padLeft(2, '0')}-${now.hour.toString().padLeft(2, '0')}${now.minute.toString().padLeft(2, '0')}${now.second.toString().padLeft(2, '0')}';
     return 'RES-$stamp';
+  }
+
+  String _describeItemType(String itemType) {
+    switch (itemType) {
+      case 'Computer':
+        return 'Computadora';
+      case 'Monitor':
+        return 'Monitor';
+      case 'Printer':
+        return 'Impresora';
+      case 'NetworkEquipment':
+        return 'Red';
+      case 'Peripheral':
+        return 'Periferico';
+      case 'Phone':
+        return 'Telefono';
+      case 'Software':
+        return 'Programa';
+      case 'Rack':
+        return 'Bastidor';
+      case 'PDU':
+        return 'PDU';
+      default:
+        return itemType;
+    }
+  }
+
+  Future<ResguardoRecord?> _buildResguardoRecord(TicketRecord ticket) async {
+    try {
+      final linkedItems = await GlpiApiService.instance
+          .getChildItems(
+            itemType: 'Ticket',
+            id: ticket.id,
+            relation: 'Item_Ticket',
+          )
+          .timeout(const Duration(seconds: 8));
+
+      final assetLinks = linkedItems.map((item) {
+        final itemType = item['itemtype']?.toString() ?? 'Computer';
+        final name =
+            item['items_id_dropdown']?.toString() ??
+            item['items_id']?.toString() ??
+            'Activo';
+        return ResguardoAssetLink(
+          linkId: int.tryParse(item['id'].toString()) ?? 0,
+          assetId: int.tryParse(item['items_id'].toString()) ?? 0,
+          itemType: itemType,
+          typeLabel: _describeItemType(itemType),
+          name: name,
+          serial: item['serial']?.toString() ?? '',
+          inventoryNumber: item['otherserial']?.toString() ?? '',
+        );
+      }).toList();
+
+      final fields = _parseResguardoFields(ticket.description);
+      return ResguardoRecord(
+        ticket: ticket,
+        code: fields['Codigo'] ?? _extractCode(ticket.title),
+        movementType: fields['Tipo de movimiento'] ?? 'Asignacion',
+        loanType: fields['Tipo de prestamo'] ?? 'Interno',
+        location: fields['Ubicacion'] ?? '',
+        department: fields['Departamento'] ?? '',
+        position: fields['Puesto'] ?? '',
+        site: fields['Sede'] ?? '',
+        company: fields['Empresa'] ?? '',
+        approvedBy: fields['Aprobado por'] ?? '',
+        returnDate: fields['Fecha devolucion'] ?? '',
+        observations: fields['Observaciones'] ?? '',
+        assetLinks: assetLinks,
+      );
+    } on Exception {
+      return null;
+    }
   }
 }

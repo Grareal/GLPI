@@ -83,13 +83,14 @@ class _GlpiInventoryScreenState extends State<GlpiInventoryScreen> {
           asset.serial.toLowerCase().contains(query) ||
           asset.inventoryNumber.toLowerCase().contains(query) ||
           asset.ownerName.toLowerCase().contains(query) ||
+          asset.typeLabel.toLowerCase().contains(query) ||
           asset.manufacturer.toLowerCase().contains(query) ||
           asset.model.toLowerCase().contains(query);
     }).toList();
   }
 
   Future<void> _openEditor({InventoryAsset? asset}) async {
-    if (!_canManage) return;
+    if (!_canManage || (asset != null && !asset.supportsCrud)) return;
 
     final nameController = TextEditingController(text: asset?.name ?? '');
     final serialController = TextEditingController(text: asset?.serial ?? '');
@@ -322,13 +323,13 @@ class _GlpiInventoryScreenState extends State<GlpiInventoryScreen> {
   }
 
   Future<void> _deleteAsset(InventoryAsset asset) async {
-    if (!_canManage) return;
+    if (!_canManage || !asset.supportsCrud) return;
 
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Eliminar activo'),
-        content: Text('Se eliminara ${asset.name} del inventario GLPI.'),
+        content: Text('Se eliminara ${asset.name} del inventario.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -396,7 +397,7 @@ class _GlpiInventoryScreenState extends State<GlpiInventoryScreen> {
               const AppHeroHeader(
                 title: 'Inventario de activos',
                 subtitle:
-                    'Consulta todos los equipos y administra sus datos principales directamente sobre GLPI.',
+                    'Consulta todos los equipos y administra sus datos principales.',
                 icon: Icons.inventory_2_outlined,
               ),
               const SizedBox(height: 16),
@@ -452,7 +453,7 @@ class _GlpiInventoryScreenState extends State<GlpiInventoryScreen> {
                     padding: const EdgeInsets.only(bottom: 12),
                     child: _AssetCard(
                       asset: asset,
-                      canManage: _canManage,
+                      canManage: _canManage && asset.supportsCrud,
                       onEdit: () => _openEditor(asset: asset),
                       onDelete: () => _deleteAsset(asset),
                     ),
@@ -505,10 +506,35 @@ class _AssetCard extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 4),
-                    Text(
-                      asset.inventoryNumber.isEmpty
-                          ? 'Sin codigo de inventario'
-                          : asset.inventoryNumber,
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        Text(
+                          asset.inventoryNumber.isEmpty
+                              ? 'Sin codigo de inventario'
+                              : asset.inventoryNumber,
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.primaryBlue.withValues(
+                              alpha: 0.10,
+                            ),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            asset.typeLabel,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -542,6 +568,17 @@ class _AssetCard extends StatelessWidget {
               _AssetBadge(label: 'Asignado a', value: asset.ownerName),
             ],
           ),
+          if (!asset.supportsCrud) ...[
+            const SizedBox(height: 10),
+            Text(
+              'Este tipo de activo se muestra en modo consulta para evitar actualizar un formulario incompatible.',
+              style: TextStyle(
+                color: Colors.orange.shade700,
+                height: 1.35,
+                fontSize: 12.5,
+              ),
+            ),
+          ],
           if (asset.comment.isNotEmpty) ...[
             const SizedBox(height: 12),
             Text(asset.comment),
@@ -584,7 +621,7 @@ class _InventoryNotice extends StatelessWidget {
         : Icons.visibility_outlined;
     final text = canManage
         ? 'Tu perfil puede crear, editar y eliminar activos desde la app.'
-        : 'Tu perfil esta en modo consulta para inventario. La gestion de cambios depende del rol GLPI.';
+        : 'Tu perfil esta en modo consulta para inventario. La gestion de cambios depende de los permisos asignados.';
 
     return Container(
       padding: const EdgeInsets.all(14),

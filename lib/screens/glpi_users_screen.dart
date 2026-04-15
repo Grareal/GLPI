@@ -255,7 +255,7 @@ class _GlpiUsersScreenState extends State<GlpiUsersScreen> {
       builder: (context) => AlertDialog(
         title: const Text('Eliminar usuario'),
         content: Text(
-          'Se eliminara ${user.displayName} y sus datos de acceso en GLPI.',
+          'Se eliminara ${user.displayName} y sus datos de acceso.',
         ),
         actions: [
           TextButton(
@@ -331,7 +331,7 @@ class _GlpiUsersScreenState extends State<GlpiUsersScreen> {
               AppHeroHeader(
                 title: 'Usuarios del sistema',
                 subtitle:
-                    'Consulta usuarios GLPI y administra altas, ediciones o bajas solo con rol super admin.',
+                    'Consulta usuarios y administra altas, ediciones o bajas segun tus permisos.',
                 icon: Icons.groups_2_outlined,
               ),
               const SizedBox(height: 16),
@@ -549,7 +549,7 @@ class _RoleBanner extends StatelessWidget {
             child: Text(
               canManage
                   ? 'Tu perfil puede editar, eliminar y dar de alta usuarios nuevos.'
-                  : 'Tu perfil esta en modo consulta. Los cambios de usuarios estan reservados a super admin.',
+                  : 'Tu perfil esta en modo consulta. Los cambios de usuarios estan reservados al perfil administrador.',
               style: TextStyle(
                 color: canManage ? AppColors.success : AppColors.warning,
                 height: 1.45,

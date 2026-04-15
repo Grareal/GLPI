@@ -30,7 +30,7 @@ class _GlpiNewReceiptScreenState extends State<GlpiNewReceiptScreen> {
   bool _submitting = false;
   List<GlpiUserRecord> _users = const [];
   List<InventoryAsset> _assets = const [];
-  final Set<int> _selectedAssetIds = <int>{};
+  final Set<String> _selectedAssetKeys = <String>{};
   int? _selectedUserId;
   String _movementType = 'Asignacion';
   String _loanType = 'Interno';
@@ -96,8 +96,9 @@ class _GlpiNewReceiptScreenState extends State<GlpiNewReceiptScreen> {
     }).toList();
   }
 
-  List<InventoryAsset> get _selectedAssets =>
-      _assets.where((asset) => _selectedAssetIds.contains(asset.id)).toList();
+  List<InventoryAsset> get _selectedAssets => _assets
+      .where((asset) => _selectedAssetKeys.contains(asset.assetKey))
+      .toList();
 
   Future<void> _pickReturnDate() async {
     final now = DateTime.now();
@@ -134,7 +135,7 @@ class _GlpiNewReceiptScreenState extends State<GlpiNewReceiptScreen> {
       return;
     }
 
-    if (_selectedAssetIds.isEmpty) {
+    if (_selectedAssetKeys.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Selecciona al menos un activo para el resguardo.'),
@@ -200,7 +201,7 @@ class _GlpiNewReceiptScreenState extends State<GlpiNewReceiptScreen> {
                   const AppHeroHeader(
                     title: 'Asignacion de activos',
                     subtitle:
-                        'Crea un resguardo real en GLPI y vincula los equipos seleccionados al usuario.',
+                        'Crea un resguardo y vincula los equipos seleccionados al usuario.',
                     icon: Icons.assignment_outlined,
                   ),
                   const SizedBox(height: 16),
@@ -259,11 +260,13 @@ class _GlpiNewReceiptScreenState extends State<GlpiNewReceiptScreen> {
                             },
                           ),
                           const SizedBox(height: 16),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: DropdownButtonFormField<String>(
+                          LayoutBuilder(
+                            builder: (context, constraints) {
+                              final stackFields = constraints.maxWidth < 540;
+                              final fields = [
+                                DropdownButtonFormField<String>(
                                   initialValue: _movementType,
+                                  isExpanded: true,
                                   decoration: const InputDecoration(
                                     labelText: 'Tipo de movimiento',
                                     prefixIcon: Icon(Icons.swap_horiz_outlined),
@@ -289,11 +292,9 @@ class _GlpiNewReceiptScreenState extends State<GlpiNewReceiptScreen> {
                                     );
                                   },
                                 ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: DropdownButtonFormField<String>(
+                                DropdownButtonFormField<String>(
                                   initialValue: _loanType,
+                                  isExpanded: true,
                                   decoration: const InputDecoration(
                                     labelText: 'Tipo de prestamo',
                                     prefixIcon: Icon(Icons.category_outlined),
@@ -318,8 +319,26 @@ class _GlpiNewReceiptScreenState extends State<GlpiNewReceiptScreen> {
                                     );
                                   },
                                 ),
-                              ),
-                            ],
+                              ];
+
+                              if (stackFields) {
+                                return Column(
+                                  children: [
+                                    fields.first,
+                                    const SizedBox(height: 12),
+                                    fields.last,
+                                  ],
+                                );
+                              }
+
+                              return Row(
+                                children: [
+                                  Expanded(child: fields.first),
+                                  const SizedBox(width: 12),
+                                  Expanded(child: fields.last),
+                                ],
+                              );
+                            },
                           ),
                           const SizedBox(height: 16),
                           CustomTextField(
@@ -410,7 +429,7 @@ class _GlpiNewReceiptScreenState extends State<GlpiNewReceiptScreen> {
                                 ),
                               ),
                               Text(
-                                '${_selectedAssetIds.length} seleccionados',
+                                '${_selectedAssetKeys.length} seleccionados',
                                 style: const TextStyle(
                                   fontWeight: FontWeight.w700,
                                 ),
@@ -433,10 +452,15 @@ class _GlpiNewReceiptScreenState extends State<GlpiNewReceiptScreen> {
                               children: _selectedAssets
                                   .map(
                                     (asset) => Chip(
-                                      label: Text(asset.name),
+                                      label: Text(
+                                        '${asset.typeLabel}: ${asset.name}',
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
                                       onDeleted: () {
                                         setState(() {
-                                          _selectedAssetIds.remove(asset.id);
+                                          _selectedAssetKeys.remove(
+                                            asset.assetKey,
+                                          );
                                         });
                                       },
                                     ),
@@ -459,8 +483,8 @@ class _GlpiNewReceiptScreenState extends State<GlpiNewReceiptScreen> {
                                         const Divider(height: 1),
                                     itemBuilder: (context, index) {
                                       final asset = filteredAssets[index];
-                                      final selected = _selectedAssetIds
-                                          .contains(asset.id);
+                                      final selected = _selectedAssetKeys
+                                          .contains(asset.assetKey);
                                       return CheckboxListTile(
                                         value: selected,
                                         controlAffinity:
@@ -468,6 +492,7 @@ class _GlpiNewReceiptScreenState extends State<GlpiNewReceiptScreen> {
                                         title: Text(asset.name),
                                         subtitle: Text(
                                           [
+                                                asset.typeLabel,
                                                 asset.inventoryNumber,
                                                 asset.serial,
                                                 asset.ownerName,
@@ -478,10 +503,12 @@ class _GlpiNewReceiptScreenState extends State<GlpiNewReceiptScreen> {
                                         onChanged: (value) {
                                           setState(() {
                                             if (value == true) {
-                                              _selectedAssetIds.add(asset.id);
+                                              _selectedAssetKeys.add(
+                                                asset.assetKey,
+                                              );
                                             } else {
-                                              _selectedAssetIds.remove(
-                                                asset.id,
+                                              _selectedAssetKeys.remove(
+                                                asset.assetKey,
                                               );
                                             }
                                           });
