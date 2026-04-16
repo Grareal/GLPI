@@ -148,6 +148,10 @@ class GlpiApiService {
           }
         } on GlpiApiException catch (error) {
           lastError = error;
+          if (error.statusCode == 401 || error.statusCode == 400) {
+            // Un 401 o 400 significa que el endpoint es correcto pero la autenticación u options son inválidos
+            break;
+          }
         }
       }
 
@@ -547,6 +551,9 @@ class GlpiApiService {
         }
       } on GlpiApiException catch (error) {
         lastError = error;
+        if (error.statusCode == 401 || error.statusCode == 400) {
+          break;
+        }
       }
     }
 
