@@ -574,16 +574,21 @@ class GlpiApiService {
 
     final withoutApiRest = cleaned.replaceFirst(RegExp(r'/apirest\.php$'), '');
     final withoutApiV1 = cleaned.replaceFirst(RegExp(r'/api\.php/v1$'), '');
+    final withoutApiV2 = cleaned.replaceFirst(RegExp(r'/api\.php/v2\.2$'), '');
 
     final bases = <String>{
       cleaned,
       withoutApiRest,
       withoutApiV1,
+      withoutApiV2,
       withoutApiRest.replaceFirst(RegExp(r'/glpi$'), ''),
       withoutApiV1.replaceFirst(RegExp(r'/glpi$'), ''),
+      withoutApiV2.replaceFirst(RegExp(r'/glpi$'), ''),
     };
 
     for (final base in bases.where((value) => value.isNotEmpty)) {
+      addCandidate('$base/api.php/v2.2');
+      addCandidate('$base/glpi/api.php/v2.2');
       addCandidate('$base/apirest.php');
       addCandidate('$base/glpi/apirest.php');
       addCandidate('$base/api.php/v1');

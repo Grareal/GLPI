@@ -329,10 +329,7 @@ class GlpiUserRecord {
         map['locations_id_dropdown'],
         map['locations_id'],
       ]),
-      department: _firstNonEmpty([
-        map['groups_id_dropdown'],
-        map['groups_id'],
-      ]),
+      department: _firstNonEmpty([map['groups_id_dropdown'], map['groups_id']]),
       company: _firstNonEmpty([
         map['entities_id_dropdown'],
         map['entities_id'],
@@ -519,15 +516,6 @@ String _normalizeServerUrl(String value) {
   if (!normalized.startsWith('http://') && !normalized.startsWith('https://')) {
     normalized = 'http://$normalized';
   }
-
-  normalized = normalized.replaceAll(
-    RegExp(r'/glpi/api\.php/v(?:1|2\.2)$'),
-    '/apirest.php',
-  );
-  normalized = normalized.replaceAll(
-    RegExp(r'/api\.php/v(?:1|2\.2)$'),
-    '/apirest.php',
-  );
 
   return normalized;
 }

@@ -286,7 +286,7 @@ class _GlpiSettingsScreenState extends State<GlpiSettingsScreen> {
                         subtitle: ValueListenableBuilder<double>(
                           valueListenable:
                               PerformanceService.instance.currentFps,
-                          builder: (context, fps, __) {
+                          builder: (context, fps, _) {
                             return Text(
                               'Muestra el rendimiento en tiempo real. Actual: ${fps.toStringAsFixed(0)} FPS.',
                             );

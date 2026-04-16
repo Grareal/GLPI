@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../routes/app_routes.dart';
 import '../services/glpi_api_service.dart';
 import '../services/glpi_auth_service.dart';
+import '../services/glpi_inventory_repository.dart';
 import '../themes/app_colors.dart';
 import '../widgets/index.dart';
 
@@ -113,6 +114,9 @@ class _GlpiLoginScreenState extends State<GlpiLoginScreen>
         login: _usernameController.text.trim(),
         password: _passwordController.text,
       );
+      
+      // Start offline sync in background
+      GlpiInventoryRepository.instance.syncSilently();
 
       if (!mounted) return;
       Navigator.of(context).pushReplacementNamed(AppRoutes.home);
