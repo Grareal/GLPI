@@ -12,9 +12,9 @@ class GlpiConfig {
 
   factory GlpiConfig.defaults() {
     return const GlpiConfig(
-      serverUrl: 'http://192.168.0.19/apirest.php',
-      userToken: 'JaRE7x3QKDk7i234uFcoQ7NL9D1x3n7ZDVs1PVZ6',
-      appToken: 'cUYqjFPVU2aJbFh3zt6qyzq1ITMGMlNUrlIdmn86',
+      serverUrl: 'http://10.23.20.179/apirest.php',
+      userToken: 'ExLxmO77xWe7TFI28MHUWH57eY4H2cpHTK5F0qFd',
+      appToken: 'E9liKGM8vEDnkQ4EjSKYu4ZH0J1BpIfMI0O7TrYw',
       alias: 'Administrador GLPI',
       lastLoginName: 'pipe',
     );
@@ -286,6 +286,9 @@ class GlpiUserRecord {
     required this.profileName,
     required this.employeeNumber,
     required this.title,
+    required this.location,
+    required this.department,
+    required this.company,
     required this.comment,
     required this.raw,
   });
@@ -322,6 +325,18 @@ class GlpiUserRecord {
         map['usertitles_id'],
         map['usertitles_id_dropdown'],
       ]),
+      location: _firstNonEmpty([
+        map['locations_id_dropdown'],
+        map['locations_id'],
+      ]),
+      department: _firstNonEmpty([
+        map['groups_id_dropdown'],
+        map['groups_id'],
+      ]),
+      company: _firstNonEmpty([
+        map['entities_id_dropdown'],
+        map['entities_id'],
+      ], fallback: 'Sin entidad'),
       comment: _stringValue(map['comment']),
       raw: Map<String, dynamic>.from(map),
     );
@@ -339,6 +354,9 @@ class GlpiUserRecord {
   final String profileName;
   final String employeeNumber;
   final String title;
+  final String location;
+  final String department;
+  final String company;
   final String comment;
   final Map<String, dynamic> raw;
 }

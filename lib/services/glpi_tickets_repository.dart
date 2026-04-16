@@ -34,7 +34,7 @@ class GlpiTicketsRepository {
     return resguardos..sort((a, b) => b.ticket.id.compareTo(a.ticket.id));
   }
 
-  Future<int> createResguardo({
+  Future<Map<String, dynamic>> createResguardo({
     required int requesterUserId,
     required String requesterName,
     required List<InventoryAsset> assets,
@@ -90,7 +90,7 @@ class GlpiTicketsRepository {
       });
     }
 
-    return ticketId;
+    return {'ticketId': ticketId, 'code': code};
   }
 
   Future<void> updateResguardo({
