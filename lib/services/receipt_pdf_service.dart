@@ -1,12 +1,11 @@
-import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
+import 'package:printing/printing.dart';
 
 class ReceiptPdfService {
-  Future<File> generateReceiptPdf({
+  Future<Uint8List> generateReceiptPdf({
     required Map<String, String> receiptData,
     required List<Map<String, String>> detailRows,
     Uint8List? responsibleSignature,
@@ -18,13 +17,16 @@ class ReceiptPdfService {
     final elaboratedImage = _buildMemoryImage(elaboratedSignature);
     final approvedImage = _buildMemoryImage(approvedSignature);
 
+    final fontRegular = await PdfGoogleFonts.robotoRegular();
+    final fontBold = await PdfGoogleFonts.robotoBold();
+
     document.addPage(
       pw.MultiPage(
         pageTheme: pw.PageTheme(
           margin: const pw.EdgeInsets.all(24),
           theme: pw.ThemeData.withFont(
-            base: pw.Font.helvetica(),
-            bold: pw.Font.helveticaBold(),
+            base: fontRegular,
+            bold: fontBold,
           ),
         ),
         build: (context) => [
@@ -91,11 +93,7 @@ class ReceiptPdfService {
       ),
     );
 
-    final directory = await getApplicationDocumentsDirectory();
-    final sanitizedFolio = _sanitizeFileName(receiptData['folio']);
-    final file = File('${directory.path}/resguardo_$sanitizedFolio.pdf');
-    await file.writeAsBytes(await document.save(), flush: true);
-    return file;
+    return document.save();
   }
 
   pw.Widget _buildInfoTable(Map<String, String> data) {
@@ -252,10 +250,5 @@ class ReceiptPdfService {
   pw.MemoryImage? _buildMemoryImage(Uint8List? bytes) {
     if (bytes == null || bytes.isEmpty) return null;
     return pw.MemoryImage(bytes);
-  }
-
-  String _sanitizeFileName(String? value) {
-    final sanitized = (value ?? 'sin_folio').replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
-    return sanitized.isEmpty ? 'sin_folio' : sanitized;
   }
 }

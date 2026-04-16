@@ -185,17 +185,35 @@ class GlpiInventoryRepository {
     return GlpiApiService.instance.deleteItem('Computer', id);
   }
 
-  // _fetchTypeBatch is no longer used but kept for backwards compatibility internally if needed
-  Future<List<InventoryAsset>> _fetchTypeBatch(String itemType) async {
-    try {
-      final page = await GlpiApiService.instance
-          .listItems(itemType, start: 0, end: 200)
-          .timeout(const Duration(seconds: 25));
-      return page
-          .map((item) => InventoryAsset.fromMap(item, itemType: itemType))
-          .toList();
-    } catch (e) {
-      return const [];
+  Future<void> updateAssetOwner(String itemType, int id, int ownerId, String ownerName) async {
+    final index = _cachedAssets.indexWhere((a) => a.id == id && a.itemType == itemType);
+    if (index != -1) {
+      final old = _cachedAssets[index];
+      _cachedAssets[index] = InventoryAsset(
+        id: old.id,
+        itemType: old.itemType,
+        typeLabel: old.typeLabel,
+        name: old.name,
+        serial: old.serial,
+        inventoryNumber: old.inventoryNumber,
+        status: old.status,
+        statusId: old.statusId,
+        entity: old.entity,
+        location: old.location,
+        locationId: old.locationId,
+        manufacturer: old.manufacturer,
+        manufacturerId: old.manufacturerId,
+        model: old.model,
+        modelId: old.modelId,
+        ownerName: ownerName.isEmpty ? 'Sin asignar' : ownerName,
+        ownerId: ownerId == 0 ? null : ownerId,
+        comment: old.comment,
+        raw: Map<String, dynamic>.from(old.raw)
+          ..['users_id'] = ownerId
+          ..['users_id_dropdown'] = ownerName,
+      );
+      totalAssets.value = _cachedAssets.length; // Notifica cambios si hay listeners
+      await saveCache();
     }
   }
 }

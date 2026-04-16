@@ -1,4 +1,9 @@
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:printing/printing.dart';
 
 import '../models/glpi_models.dart';
 import '../services/glpi_api_service.dart';
@@ -99,8 +104,14 @@ class _GlpiNewReceiptScreenState extends State<GlpiNewReceiptScreen> {
 
   List<InventoryAsset> get _filteredAssets {
     final query = _assetSearchController.text.toLowerCase().trim();
-    if (query.isEmpty) return _assets;
-    return _assets.where((asset) {
+    
+    // Filtramos para asegurar que SOLO se muestren activos que no tienen un usuario asignado.
+    // Esto evita duplicaciones de resguardos.
+    // Remove the filter for availableAssets, include all but filter by query
+    final allAssets = _assets;
+    if (query.isEmpty) return allAssets.take(100).toList(); // Limit initially
+    
+    return allAssets.where((asset) {
       return asset.name.toLowerCase().contains(query) ||
           asset.serial.toLowerCase().contains(query) ||
           asset.inventoryNumber.toLowerCase().contains(query) ||
@@ -149,8 +160,20 @@ class _GlpiNewReceiptScreenState extends State<GlpiNewReceiptScreen> {
     if (matches.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('No se encontró activo con QR: $scannedValue'),
+          content: Text('No se encontro activo con QR: $scannedValue'),
           backgroundColor: AppColors.error,
+        ),
+      );
+      return;
+    }
+
+    final alreadyAssigned = matches.where((a) => a.ownerId != null && a.ownerId != 0).toList();
+    if (alreadyAssigned.isNotEmpty) {
+       final owners = alreadyAssigned.map((a) => '${a.name} (${a.ownerName})').join(', ');
+       ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Activo(s) ya asignados: $owners. Retorne el equipo primero si desea reasignarlo.'),
+          backgroundColor: AppColors.warning,
         ),
       );
       return;
@@ -199,28 +222,56 @@ class _GlpiNewReceiptScreenState extends State<GlpiNewReceiptScreen> {
       return;
     }
 
-    final responsibleSignature = await showSignaturePadDialog(
-      context,
-      title: 'Firma del responsable',
-      subtitle: 'Firma de ${requester.displayName}',
+    final signNow = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('¿Capturar firmas digitales?'),
+        content: const Text(
+          'Puedes firmar digitalmente en este momento, o bien omitir el paso y dejar el resguardo con estatus "Firma pendiente" para subir el documento escaneado después.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false), // Skip
+            child: const Text('Omitir por ahora'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true), // Sign
+            child: const Text('Firmar ahora'),
+          ),
+        ],
+      ),
     );
-    if (responsibleSignature == null || !mounted) return;
 
-    final elaboratedSignature = await showSignaturePadDialog(
-      context,
-      title: 'Firma de quien elabora',
-      subtitle: 'T.I. / Entrega',
-    );
-    if (elaboratedSignature == null || !mounted) return;
+    if (signNow == null || !mounted) return;
 
-    final approvedSignature = await showSignaturePadDialog(
-      context,
-      title: 'Vo.Bo. Departamento',
-      subtitle: _approvedByController.text.isNotEmpty
-          ? 'Autorizado por ${_approvedByController.text}'
-          : 'Firma del aprobador',
-    );
-    if (approvedSignature == null || !mounted) return;
+    Uint8List? responsibleSignature;
+    Uint8List? elaboratedSignature;
+    Uint8List? approvedSignature;
+    
+    if (signNow) {
+      responsibleSignature = await showSignaturePadDialog(
+        context,
+        title: 'Firma del responsable',
+        subtitle: 'Firma de ${requester.displayName}',
+      );
+      if (responsibleSignature == null || !mounted) return;
+
+      elaboratedSignature = await showSignaturePadDialog(
+        context,
+        title: 'Firma de quien elabora',
+        subtitle: 'T.I. / Entrega',
+      );
+      if (elaboratedSignature == null || !mounted) return;
+
+      approvedSignature = await showSignaturePadDialog(
+        context,
+        title: 'Vo.Bo. Departamento',
+        subtitle: _approvedByController.text.isNotEmpty
+            ? 'Autorizado por ${_approvedByController.text}'
+            : 'Firma del aprobador',
+      );
+      if (approvedSignature == null || !mounted) return;
+    }
 
     setState(() => _submitting = true);
     try {
@@ -238,6 +289,7 @@ class _GlpiNewReceiptScreenState extends State<GlpiNewReceiptScreen> {
         approvedBy: _approvedByController.text,
         returnDate: _returnDateController.text,
         observations: _observationsController.text,
+        signatureStatus: signNow ? SignatureStatus.signed : SignatureStatus.pending,
       );
 
       final code = result['code'];
@@ -276,50 +328,85 @@ class _GlpiNewReceiptScreenState extends State<GlpiNewReceiptScreen> {
             },
           )
           .toList();
+      if (signNow && responsibleSignature != null && elaboratedSignature != null && approvedSignature != null) {
+        // Generate PDF Bytes
+        final pdfBytes = await _pdfService.generateReceiptPdf(
+          receiptData: receiptData,
+          detailRows: detailRows,
+          responsibleSignature: responsibleSignature,
+          elaboratedSignature: elaboratedSignature,
+          approvedSignature: approvedSignature,
+        );
 
-      // Generate PDF
-      final pdfFile = await _pdfService.generateReceiptPdf(
-        receiptData: receiptData,
-        detailRows: detailRows,
-        responsibleSignature: responsibleSignature,
-        elaboratedSignature: elaboratedSignature,
-        approvedSignature: approvedSignature,
-      );
+        // Upload PDF to GLPI to centralize the digitally signed document immediately
+        try {
+          await GlpiApiService.instance.uploadDocument(
+            itemType: 'User',
+            itemId: requester.id,
+            filename: 'resguardo_${code}_firmado.pdf',
+            bytes: pdfBytes,
+          );
+        } catch (e) {
+          debugPrint('Error uploading signed PDF to GLPI: $e');
+        }
 
-      // Send email
-      final to = _notificationConfig.buildToRecipients(
-        employeeEmail: requester.email,
-      );
-      final cc = _notificationConfig.buildCcRecipients();
+        final to = _notificationConfig.buildToRecipients(
+          employeeEmail: requester.email,
+        );
+        final cc = _notificationConfig.buildCcRecipients();
 
-      await _emailService.sendReceiptEmail(
-        pdfFile: pdfFile,
-        to: to,
-        cc: cc,
-        subject: 'Resguardo $code - ${requester.displayName}',
-        body:
-            'Adjunto el resguardo de activos asignados.\\n\\nUsuario: ${requester.displayName}\\nActivos: ${_selectedAssets.length}\\nFecha: $receiptDate',
-      );
+        if (kIsWeb) {
+          // En web compartimos o descargamos el PDF
+          await Printing.sharePdf(bytes: pdfBytes, filename: 'resguardo_$code.pdf');
+          
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Resguardo generado y descargado correctamente. El envio de correos no esta disponible en web.'),
+              backgroundColor: AppColors.success,
+            ),
+          );
+        } else {
+          // En mobile/desktop guardamos en un archivo temporal para enviarlo por correo
+          final dir = await getApplicationDocumentsDirectory();
+          final pdfFile = File('${dir.path}/resguardo_$code.pdf');
+          await pdfFile.writeAsBytes(pdfBytes, flush: true);
 
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Resguardo $code creado, PDF generado y enviado por email.',
+          await _emailService.sendReceiptEmail(
+            pdfFile: pdfFile,
+            to: to,
+            cc: cc,
+            subject: 'Resguardo $code - ${requester.displayName}',
+            body:
+                'Adjunto el resguardo de activos asignados.\n\nUsuario: ${requester.displayName}\nActivos: ${_selectedAssets.length}\nFecha: $receiptDate',
+          );
+          
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                'Resguardo generado y correo enviado a ${to.length} destinatario(s).',
+              ),
+              backgroundColor: AppColors.success,
+            ),
+          );
+        }
+      } else {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Resguardo creado con estatus: Firma pendiente.'),
+            backgroundColor: AppColors.warning,
           ),
-          backgroundColor: AppColors.success,
-        ),
-      );
-      Navigator.of(context).pop(true);
-
-      if (!mounted) return;
+        );
+      }
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Resguardo creado y activos asignados correctamente.'),
           backgroundColor: AppColors.success,
         ),
       );
-      Navigator.of(context).pop(true);
+      if (mounted) Navigator.of(context).pop(true);
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -655,22 +742,41 @@ class _GlpiNewReceiptScreenState extends State<GlpiNewReceiptScreen> {
                                       final asset = filteredAssets[index];
                                       final selected = _selectedAssetKeys
                                           .contains(asset.assetKey);
+                                      final isAssigned = asset.ownerId != null && asset.ownerId != 0;
+                                      final subtitleLines = [
+                                        asset.typeLabel,
+                                        asset.inventoryNumber,
+                                        asset.serial,
+                                      ].where((item) => item.isNotEmpty).toList();
+
                                       return CheckboxListTile(
                                         value: selected,
+                                        enabled: !isAssigned,
                                         controlAffinity:
                                             ListTileControlAffinity.leading,
-                                        title: Text(asset.name),
-                                        subtitle: Text(
-                                          [
-                                                asset.typeLabel,
-                                                asset.inventoryNumber,
-                                                asset.serial,
-                                                asset.ownerName,
-                                              ]
-                                              .where((item) => item.isNotEmpty)
-                                              .join(' | '),
+                                        title: Text(
+                                          asset.name,
+                                          style: TextStyle(
+                                            color: isAssigned ? Colors.grey : null,
+                                            decoration: isAssigned ? TextDecoration.lineThrough : null,
+                                          ),
                                         ),
-                                        onChanged: (value) {
+                                        subtitle: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Text(subtitleLines.join(' | ')),
+                                            if (isAssigned)
+                                              Text(
+                                                'Ya asignado a: ${asset.ownerName}',
+                                                style: const TextStyle(
+                                                  color: AppColors.error,
+                                                  fontWeight: FontWeight.bold,
+                                                  fontSize: 12,
+                                                ),
+                                              ),
+                                          ],
+                                        ),
+                                        onChanged: isAssigned ? null : (value) {
                                           setState(() {
                                             if (value == true) {
                                               _selectedAssetKeys.add(

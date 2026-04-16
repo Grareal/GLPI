@@ -1,3 +1,7 @@
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../models/glpi_models.dart';
@@ -5,6 +9,7 @@ import '../services/glpi_api_service.dart';
 import '../services/glpi_tickets_repository.dart';
 import '../themes/app_colors.dart';
 import '../widgets/index.dart';
+import '../routes/app_routes.dart';
 
 class GlpiReceiptsScreen extends StatefulWidget {
   const GlpiReceiptsScreen({super.key});
@@ -200,6 +205,42 @@ class _GlpiReceiptsScreenState extends State<GlpiReceiptsScreen> {
                       lines: 4,
                     ),
                     const SizedBox(height: 20),
+                    if (record.signatureStatus == SignatureStatus.pending) ...[
+                      Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: AppColors.primaryBlue.withValues(alpha: 0.05),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: AppColors.primaryBlue.withValues(alpha: 0.1)),
+                        ),
+                        child: Column(
+                          children: [
+                            const Row(
+                              children: [
+                                Icon(Icons.info_outline, color: AppColors.primaryBlue, size: 20),
+                                SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    'Este resguardo no tiene firma digital. Puedes adjuntar un documento escaneado aquí.',
+                                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                            OutlinedButton.icon(
+                              onPressed: () {
+                                Navigator.pop(context); // Cerrar sheet para abrir selector
+                                _uploadSignatureDocument(record);
+                              },
+                              icon: const Icon(Icons.upload_file),
+                              label: const Text('Adjuntar documento firmado'),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+                    ],
                     CustomButton(
                       label: 'Guardar cambios',
                       onPressed: saving
@@ -220,6 +261,7 @@ class _GlpiReceiptsScreenState extends State<GlpiReceiptsScreen> {
                                       approvedBy: approvedByController.text,
                                       returnDate: returnDateController.text,
                                       observations: observationsController.text,
+                                      signatureStatus: record.signatureStatus,
                                     );
                                 if (!context.mounted) return;
                                 Navigator.pop(context, true);
@@ -292,6 +334,94 @@ class _GlpiReceiptsScreenState extends State<GlpiReceiptsScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(error.toString()),
+          backgroundColor: AppColors.error,
+        ),
+      );
+    }
+  }
+
+  Future<void> _uploadSignatureDocument(ResguardoRecord record) async {
+    if (!_canManage) return;
+
+    final result = await FilePicker.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['pdf', 'png', 'jpg', 'jpeg'],
+      withData: true,
+    );
+
+    if (result == null || result.files.isEmpty) return;
+    
+    final file = result.files.first;
+    final bytes = file.bytes ?? (kIsWeb ? null : await File(file.path!).readAsBytes());
+
+    if (bytes == null) return;
+    
+    // Validar tamano (ej: limite 5MB sugerido)
+    if (bytes.lengthInBytes > 5 * 1024 * 1024) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('El archivo excede el limite de 5MB. Por favor elige otro.'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+      return;
+    }
+
+    // Obtener ID del usuario, intentando recuperarlo del modelo robustecido o fallando con gracia
+    final userId = record.ticket.requesterId;
+    
+    if (userId == null || userId == 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('No se pudo identificar el ID del usuario en GLPI. El resguardo puede estar huerfano.'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+      return;
+    }
+
+    setState(() => _loading = true);
+
+    try {
+      // Subir archivo a GLPI
+      await GlpiApiService.instance.uploadDocument(
+        itemType: 'User',
+        itemId: userId,
+        filename: file.name,
+        bytes: bytes,
+      );
+
+      // Actualizar estatus del ticket
+      await GlpiTicketsRepository.instance.updateResguardo(
+        record: record,
+        movementType: record.movementType,
+        loanType: record.loanType,
+        location: record.location,
+        department: record.department,
+        position: record.position,
+        site: record.site,
+        company: record.company,
+        approvedBy: record.approvedBy,
+        returnDate: record.returnDate,
+        observations: record.observations,
+        signatureStatus: SignatureStatus.signed, // Estatus cambia a firmado
+      );
+
+      if (!mounted) return;
+      await _loadResguardos();
+      
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Documento firmado adjunto y estatus actualizado.'),
+          backgroundColor: AppColors.success,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _loading = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Error al subir documento: $e'),
           backgroundColor: AppColors.error,
         ),
       );
@@ -396,6 +526,7 @@ class _GlpiReceiptsScreenState extends State<GlpiReceiptsScreen> {
                       canManage: _canManage,
                       onEdit: () => _editResguardo(record),
                       onDelete: () => _deleteResguardo(record),
+                      onUploadSignature: () => _uploadSignatureDocument(record),
                     ),
                   ),
                 ),
@@ -413,22 +544,31 @@ class _ReceiptCard extends StatelessWidget {
     required this.canManage,
     required this.onEdit,
     required this.onDelete,
+    required this.onUploadSignature,
   });
 
   final ResguardoRecord record;
   final bool canManage;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
+  final VoidCallback onUploadSignature;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Column(
+    return GestureDetector(
+      onTap: () {
+        Navigator.of(context).pushNamed(
+          AppRoutes.receiptDetail,
+          arguments: record,
+        );
+      },
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Theme.of(context).cardColor,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
@@ -455,10 +595,19 @@ class _ReceiptCard extends StatelessWidget {
                   onSelected: (value) {
                     if (value == 'edit') onEdit();
                     if (value == 'delete') onDelete();
+                    if (value == 'upload') onUploadSignature();
                   },
-                  itemBuilder: (context) => const [
-                    PopupMenuItem(value: 'edit', child: Text('Editar')),
-                    PopupMenuItem(value: 'delete', child: Text('Eliminar')),
+                  itemBuilder: (context) => [
+                    if (record.signatureStatus == SignatureStatus.pending)
+                      const PopupMenuItem(
+                        value: 'upload', 
+                        child: Text(
+                          'Adjuntar doc. firmado', 
+                          style: TextStyle(color: AppColors.primaryBlue),
+                        ),
+                      ),
+                    const PopupMenuItem(value: 'edit', child: Text('Editar')),
+                    const PopupMenuItem(value: 'delete', child: Text('Eliminar')),
                   ],
                 ),
             ],
@@ -468,6 +617,41 @@ class _ReceiptCard extends StatelessWidget {
             spacing: 8,
             runSpacing: 8,
             children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                decoration: BoxDecoration(
+                  color: record.signatureStatus == SignatureStatus.signed
+                      ? AppColors.success.withValues(alpha: 0.15)
+                      : AppColors.warning.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      record.signatureStatus == SignatureStatus.signed
+                          ? Icons.check_circle_outline
+                          : Icons.pending_actions_outlined,
+                      size: 16,
+                      color: record.signatureStatus == SignatureStatus.signed
+                          ? AppColors.success
+                          : AppColors.warning,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      record.signatureStatus == SignatureStatus.signed
+                          ? 'Firmado'
+                          : 'Firma pendiente',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: record.signatureStatus == SignatureStatus.signed
+                            ? AppColors.success
+                            : AppColors.warning,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
               _ReceiptBadge(label: 'Movimiento', value: record.movementType),
               _ReceiptBadge(label: 'Prestamo', value: record.loanType),
               _ReceiptBadge(
@@ -514,6 +698,7 @@ class _ReceiptCard extends StatelessWidget {
           ],
         ],
       ),
+    ),
     );
   }
 }

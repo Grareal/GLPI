@@ -143,6 +143,11 @@ class GlpiLookupValue {
   final String name;
 }
 
+enum SignatureStatus {
+  pending,
+  signed,
+}
+
 class InventoryAsset {
   const InventoryAsset({
     required this.id,
@@ -412,7 +417,13 @@ class TicketRecord {
         map['users_id_recipient'],
         map['users_id_lastupdater_dropdown'],
       ], fallback: 'Sin solicitante'),
-      requesterId: _tryParseInt(map['users_id_recipient']),
+      requesterId: _tryParseInt(
+        _firstNonEmpty([
+          map['users_id_recipient'],
+          map['users_id'],
+          map['users_id_lastupdater'],
+        ]),
+      ),
       date: _firstNonEmpty([map['date'], map['date_creation']]),
       raw: Map<String, dynamic>.from(map),
     );
@@ -447,6 +458,7 @@ class ResguardoRecord {
     required this.returnDate,
     required this.observations,
     required this.assetLinks,
+    required this.signatureStatus,
   });
 
   final TicketRecord ticket;
@@ -462,6 +474,7 @@ class ResguardoRecord {
   final String returnDate;
   final String observations;
   final List<ResguardoAssetLink> assetLinks;
+  final SignatureStatus signatureStatus;
 }
 
 class HistoryRecord {

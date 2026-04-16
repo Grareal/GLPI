@@ -1,6 +1,10 @@
+import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:printing/printing.dart';
 
 import '../services/index.dart';
 import '../themes/app_colors.dart';
@@ -109,7 +113,7 @@ class _NewReceiptScreenState extends State<NewReceiptScreen> {
     setState(() => _isLoading = true);
 
     try {
-      final pdfFile = await _receiptPdfService.generateReceiptPdf(
+      final pdfBytes = await _receiptPdfService.generateReceiptPdf(
         receiptData: _buildReceiptData(),
         detailRows: _detailRows,
         responsibleSignature: _responsibleSignature,
@@ -117,30 +121,46 @@ class _NewReceiptScreenState extends State<NewReceiptScreen> {
         approvedSignature: _approvalSignature,
       );
 
-      _fileController.text = pdfFile.path;
-
       final toRecipients = _notificationConfig.buildToRecipients(
         employeeEmail: _employeeEmailController.text,
       );
       final ccRecipients = _notificationConfig.buildCcRecipients();
 
-      await _receiptEmailService.sendReceiptEmail(
-        pdfFile: pdfFile,
-        to: toRecipients,
-        cc: ccRecipients,
-        subject: 'Resguardo ${_folioController.text.trim()}',
-        body: _buildEmailBody(),
-      );
-
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Resguardo generado y correo enviado a ${toRecipients.length} destinatario(s).',
+      if (kIsWeb) {
+        await Printing.sharePdf(bytes: pdfBytes, filename: 'resguardo_${_folioController.text.trim()}.pdf');
+      
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Resguardo generado y descargado correctamente. El envio de correos no esta disponible en web.'),
+            backgroundColor: AppColors.success,
           ),
-          backgroundColor: AppColors.success,
-        ),
-      );
+        );
+      } else {
+        final dir = await getApplicationDocumentsDirectory();
+        final pdfFile = File('${dir.path}/resguardo_${_folioController.text.trim()}.pdf');
+        await pdfFile.writeAsBytes(pdfBytes, flush: true);
+
+        _fileController.text = pdfFile.path;
+
+        await _receiptEmailService.sendReceiptEmail(
+          pdfFile: pdfFile,
+          to: toRecipients,
+          cc: ccRecipients,
+          subject: 'Resguardo ${_folioController.text.trim()}',
+          body: _buildEmailBody(),
+        );
+
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Resguardo generado y correo enviado a ${toRecipients.length} destinatario(s).',
+            ),
+            backgroundColor: AppColors.success,
+          ),
+        );
+      }
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

@@ -306,6 +306,28 @@ class GlpiApiService {
     return const [];
   }
 
+  Future<List<Map<String, dynamic>>> searchItemsByCriteria(
+    String itemType, {
+    required int fieldId,
+    required String value,
+    String searchType = 'contains',
+  }) async {
+    final response = await _performRequest(
+      method: 'GET',
+      url:
+          '$_sessionApiUrl/search/$itemType?criteria[0][field]=$fieldId&criteria[0][searchtype]=$searchType&criteria[0][value]=$value&expand_dropdowns=true',
+    );
+
+    // El endpoint de busqueda devuelve un objeto con 'data' (lista de resultados) y metadatos
+    if (response is Map<String, dynamic> && response['data'] is List) {
+      return (response['data'] as List)
+          .whereType<Map>()
+          .map((item) => Map<String, dynamic>.from(item))
+          .toList();
+    }
+    return const [];
+  }
+
   Future<Map<String, dynamic>> getItem(String itemType, int id) async {
     final response = await _performRequest(
       method: 'GET',
@@ -367,6 +389,64 @@ class GlpiApiService {
         'input': {'id': id, ...input},
       },
     );
+  }
+
+  Future<void> uploadDocument({
+    required String itemType,
+    required int itemId,
+    required String filename,
+    required Uint8List bytes,
+  }) async {
+    final activeConfig = config.value;
+    final currentSession = session.value;
+    if (currentSession == null) {
+      throw const GlpiApiException('No existe una sesion activa en GLPI.');
+    }
+
+    final uri = Uri.parse('$_sessionApiUrl/Document');
+    final request = http.MultipartRequest('POST', uri);
+
+    request.headers.addAll({
+      'App-Token': activeConfig.appToken,
+      'Session-Token': currentSession.sessionToken,
+    });
+
+    final uploadManifest = {
+      'input': {
+        'name': filename,
+        '_filename': [filename],
+      },
+    };
+
+    request.fields['uploadManifest'] = jsonEncode(uploadManifest);
+    request.files.add(
+      http.MultipartFile.fromBytes('uploadFile[]', bytes, filename: filename),
+    );
+
+    try {
+      final streamResponse = await _client
+          .send(request)
+          .timeout(const Duration(seconds: 40));
+      final response = await http.Response.fromStream(streamResponse);
+
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        final Map<String, dynamic> data = jsonDecode(response.body);
+        final int docId = _extractMutationId(data);
+
+        await createItem('Document_Item', {
+          'documents_id': docId,
+          'items_id': itemId,
+          'itemtype': itemType,
+        });
+      } else {
+        throw GlpiApiException(
+          'Subida fallida con codigo ${response.statusCode}: ${response.body}',
+        );
+      }
+    } catch (e) {
+      if (e is GlpiApiException) rethrow;
+      throw GlpiApiException('Error subiendo documento: $e');
+    }
   }
 
   Future<void> deleteItem(String itemType, int id) async {

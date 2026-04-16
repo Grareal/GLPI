@@ -1,5 +1,6 @@
 import '../models/glpi_models.dart';
 import 'glpi_api_service.dart';
+import 'glpi_inventory_repository.dart';
 
 class GlpiTicketsRepository {
   GlpiTicketsRepository._();
@@ -48,6 +49,7 @@ class GlpiTicketsRepository {
     required String approvedBy,
     required String returnDate,
     required String observations,
+    required SignatureStatus signatureStatus,
   }) async {
     final code = _generateCode();
     final content = [
@@ -64,6 +66,7 @@ class GlpiTicketsRepository {
       'Aprobado por: $approvedBy',
       'Fecha devolucion: $returnDate',
       'Observaciones: $observations',
+      'Estatus de firma: ${signatureStatus == SignatureStatus.signed ? 'Firmado' : 'Firma pendiente'}',
       'Activos: ${assets.map((asset) => '${asset.name} (${asset.inventoryNumber.isEmpty ? asset.serial : asset.inventoryNumber})').join(', ')}',
     ].join('\n');
 
@@ -88,6 +91,13 @@ class GlpiTicketsRepository {
       await GlpiApiService.instance.updateItem(asset.itemType, asset.id, {
         'users_id': requesterUserId,
       });
+      // Actualizar cache local inmediatamente
+      await GlpiInventoryRepository.instance.updateAssetOwner(
+        asset.itemType,
+        asset.id,
+        requesterUserId,
+        requesterName,
+      );
     }
 
     return {'ticketId': ticketId, 'code': code};
@@ -105,6 +115,7 @@ class GlpiTicketsRepository {
     required String approvedBy,
     required String returnDate,
     required String observations,
+    required SignatureStatus signatureStatus,
   }) {
     final content = [
       '[RESGUARDO]',
@@ -120,6 +131,7 @@ class GlpiTicketsRepository {
       'Aprobado por: $approvedBy',
       'Fecha devolucion: $returnDate',
       'Observaciones: $observations',
+      'Estatus de firma: ${signatureStatus == SignatureStatus.signed ? 'Firmado' : 'Firma pendiente'}',
       'Activos: ${record.assetLinks.map((asset) => asset.name).join(', ')}',
     ].join('\n');
 
@@ -250,6 +262,9 @@ class GlpiTicketsRepository {
         approvedBy: fields['Aprobado por'] ?? '',
         returnDate: fields['Fecha devolucion'] ?? '',
         observations: fields['Observaciones'] ?? '',
+        signatureStatus: fields['Estatus de firma'] == 'Firmado'
+            ? SignatureStatus.signed
+            : SignatureStatus.pending,
         assetLinks: assetLinks,
       );
     } on Exception {
