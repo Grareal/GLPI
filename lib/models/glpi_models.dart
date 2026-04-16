@@ -12,7 +12,7 @@ class GlpiConfig {
 
   factory GlpiConfig.defaults() {
     return const GlpiConfig(
-      serverUrl: 'http://192.168.0.19/apirest.php',
+      serverUrl: 'http://10.23.20.179/glpi/api.php/v1',
       userToken: 'JaRE7x3QKDk7i234uFcoQ7NL9D1x3n7ZDVs1PVZ6',
       appToken: 'cUYqjFPVU2aJbFh3zt6qyzq1ITMGMlNUrlIdmn86',
       alias: 'Administrador GLPI',
@@ -501,15 +501,6 @@ String _normalizeServerUrl(String value) {
   if (!normalized.startsWith('http://') && !normalized.startsWith('https://')) {
     normalized = 'http://$normalized';
   }
-
-  normalized = normalized.replaceAll(
-    RegExp(r'/glpi/api\.php/v(?:1|2\.2)$'),
-    '/apirest.php',
-  );
-  normalized = normalized.replaceAll(
-    RegExp(r'/api\.php/v(?:1|2\.2)$'),
-    '/apirest.php',
-  );
 
   return normalized;
 }

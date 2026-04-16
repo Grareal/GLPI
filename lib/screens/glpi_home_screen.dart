@@ -19,7 +19,6 @@ class GlpiHomeScreen extends StatefulWidget {
 class _GlpiHomeScreenState extends State<GlpiHomeScreen> {
   bool _loading = true;
   String? _error;
-  int _assets = 0;
   int _users = 0;
   int _resguardos = 0;
 
@@ -37,16 +36,14 @@ class _GlpiHomeScreenState extends State<GlpiHomeScreen> {
 
     try {
       final results = await Future.wait([
-        GlpiInventoryRepository.instance.fetchAssets(),
         GlpiUsersRepository.instance.fetchUsers(),
         GlpiTicketsRepository.instance.fetchResguardos(),
       ]);
 
       if (!mounted) return;
       setState(() {
-        _assets = (results[0] as List).length;
-        _users = (results[1] as List).length;
-        _resguardos = (results[2] as List).length;
+        _users = (results[0] as List).length;
+        _resguardos = (results[1] as List).length;
         _loading = false;
       });
     } catch (error) {
@@ -109,6 +106,7 @@ class _GlpiHomeScreenState extends State<GlpiHomeScreen> {
     }
 
     final canManageUsers = session.canManageUsers || session.isSuperAdmin;
+    final isPipe = session.loginName.toLowerCase() == 'pipe';
 
     return Scaffold(
       appBar: AppBar(
@@ -256,9 +254,14 @@ class _GlpiHomeScreenState extends State<GlpiHomeScreen> {
                         spacing: 10,
                         runSpacing: 10,
                         children: [
-                          AppHeaderBadge(
-                            icon: Icons.inventory_2_outlined,
-                            label: _loading ? '...' : '$_assets activos',
+                          ValueListenableBuilder<int>(
+                            valueListenable: GlpiInventoryRepository.instance.totalAssets,
+                            builder: (context, count, _) {
+                              return AppHeaderBadge(
+                                icon: Icons.inventory_2_outlined,
+                                label: count == 0 ? 'Cargando...' : '$count activos',
+                              );
+                            },
                           ),
                           AppHeaderBadge(
                             icon: Icons.group_outlined,
@@ -346,14 +349,15 @@ class _GlpiHomeScreenState extends State<GlpiHomeScreen> {
                             backgroundColor: const Color(0xFF7B68A6),
                             onTap: () => _navigateTo(AppRoutes.history),
                           ),
-                          AnimatedMenuItem(
-                            title: 'Abyss Survivor',
-                            subtitle: 'Modo arcade',
-                            icon: Icons.auto_awesome_motion_rounded,
-                            iconColor: Colors.white,
-                            backgroundColor: const Color(0xFF1D3557),
-                            onTap: () => _navigateTo(AppRoutes.survivorGame),
-                          ),
+                          if (isPipe)
+                            AnimatedMenuItem(
+                              title: 'Abyss Survivor',
+                              subtitle: 'Modo arcade',
+                              icon: Icons.auto_awesome_motion_rounded,
+                              iconColor: Colors.white,
+                              backgroundColor: const Color(0xFF1D3557),
+                              onTap: () => _navigateTo(AppRoutes.survivorGame),
+                            ),
                           AnimatedMenuItem(
                             title: 'Configuracion',
                             subtitle: 'Preferencias',
@@ -440,11 +444,12 @@ class _GlpiHomeScreenState extends State<GlpiHomeScreen> {
                 title: 'Configuracion',
                 onTap: () => _navigateTo(AppRoutes.appSettings),
               ),
-              _DrawerItem(
-                icon: Icons.auto_awesome_motion_rounded,
-                title: 'Abyss Survivor',
-                onTap: () => _navigateTo(AppRoutes.survivorGame),
-              ),
+              if (isPipe)
+                _DrawerItem(
+                  icon: Icons.auto_awesome_motion_rounded,
+                  title: 'Abyss Survivor',
+                  onTap: () => _navigateTo(AppRoutes.survivorGame),
+                ),
               const Divider(color: Colors.white24, height: 20),
               _DrawerItem(
                 icon: Icons.logout,

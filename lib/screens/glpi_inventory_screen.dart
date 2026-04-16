@@ -19,6 +19,7 @@ class _GlpiInventoryScreenState extends State<GlpiInventoryScreen> {
 
   bool _loading = true;
   String? _error;
+  String _selectedCategory = 'Todos';
   List<InventoryAsset> _assets = const [];
   List<GlpiLookupValue> _manufacturers = const [];
   List<GlpiLookupValue> _models = const [];
@@ -45,25 +46,28 @@ class _GlpiInventoryScreenState extends State<GlpiInventoryScreen> {
   Future<void> _loadData() async {
     setState(() {
       _loading = true;
+      _assets = const [];
       _error = null;
     });
 
     try {
       final results = await Future.wait([
-        GlpiInventoryRepository.instance.fetchAssets(),
         GlpiLookupRepository.instance.fetchManufacturers(),
         GlpiLookupRepository.instance.fetchComputerModels(),
         GlpiLookupRepository.instance.fetchLocations(),
         GlpiLookupRepository.instance.fetchStates(),
+        GlpiInventoryRepository.instance.fetchAssets(),
       ]);
 
       if (!mounted) return;
       setState(() {
-        _assets = results[0] as List<InventoryAsset>;
-        _manufacturers = results[1] as List<GlpiLookupValue>;
-        _models = results[2] as List<GlpiLookupValue>;
-        _locations = results[3] as List<GlpiLookupValue>;
-        _states = results[4] as List<GlpiLookupValue>;
+        _manufacturers = results[0] as List<GlpiLookupValue>;
+        _models = results[1] as List<GlpiLookupValue>;
+        _locations = results[2] as List<GlpiLookupValue>;
+        _states = results[3] as List<GlpiLookupValue>;
+        
+        final localAssets = results[4] as List<InventoryAsset>;
+        _assets = localAssets;
         _loading = false;
       });
     } catch (error) {
@@ -77,8 +81,12 @@ class _GlpiInventoryScreenState extends State<GlpiInventoryScreen> {
 
   List<InventoryAsset> get _filteredAssets {
     final query = _searchController.text.toLowerCase().trim();
-    if (query.isEmpty) return _assets;
-    return _assets.where((asset) {
+    var list = _assets;
+    if (_selectedCategory != 'Todos') {
+      list = list.where((a) => a.typeLabel == _selectedCategory).toList();
+    }
+    if (query.isEmpty) return list;
+    return list.where((asset) {
       return asset.name.toLowerCase().contains(query) ||
           asset.serial.toLowerCase().contains(query) ||
           asset.inventoryNumber.toLowerCase().contains(query) ||
@@ -87,6 +95,101 @@ class _GlpiInventoryScreenState extends State<GlpiInventoryScreen> {
           asset.manufacturer.toLowerCase().contains(query) ||
           asset.model.toLowerCase().contains(query);
     }).toList();
+  }
+
+  void _showAssetDetails(InventoryAsset asset) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) => Container(
+        height: MediaQuery.of(context).size.height * 0.85,
+        decoration: BoxDecoration(
+          color: Theme.of(context).scaffoldBackgroundColor,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        child: Column(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                border: Border(
+                  bottom: BorderSide(
+                    color: Colors.white.withValues(alpha: 0.1),
+                  ),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Detalles - ${asset.typeLabel}',
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close),
+                    onPressed: () => Navigator.pop(context),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: ListView.separated(
+                padding: const EdgeInsets.all(20),
+                itemCount: asset.raw.keys.length,
+                separatorBuilder: (_, __) => Divider(
+                  color: Colors.white.withValues(alpha: 0.05),
+                ),
+                itemBuilder: (context, index) {
+                  final key = asset.raw.keys.elementAt(index);
+                  final value = asset.raw[key];
+                  if (value == null || value.toString().isEmpty || value.toString() == 'null') {
+                    return const SizedBox.shrink();
+                  }
+                  return Container(
+                    margin: const EdgeInsets.only(bottom: 8),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: AppColors.primaryBlue.withValues(alpha: 0.05),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: AppColors.primaryBlue.withValues(alpha: 0.15),
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          key.toUpperCase().replaceAll('_', ' '),
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.primaryBlue,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          value.toString(),
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w500,
+                            color: Theme.of(context).textTheme.bodyMedium?.color,
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Future<void> _openEditor({InventoryAsset? asset}) async {
@@ -98,10 +201,10 @@ class _GlpiInventoryScreenState extends State<GlpiInventoryScreen> {
       text: asset?.inventoryNumber ?? '',
     );
     final commentController = TextEditingController(text: asset?.comment ?? '');
-    int? selectedManufacturerId = asset?.manufacturerId;
-    int? selectedModelId = asset?.modelId;
-    int? selectedLocationId = asset?.locationId;
-    int? selectedStateId = asset?.statusId;
+    int? selectedManufacturerId = asset?.manufacturerId == 0 ? null : asset?.manufacturerId;
+    int? selectedModelId = asset?.modelId == 0 ? null : asset?.modelId;
+    int? selectedLocationId = asset?.locationId == 0 ? null : asset?.locationId;
+    int? selectedStateId = asset?.statusId == 0 ? null : asset?.statusId;
 
     final didSave = await showModalBottomSheet<bool>(
       context: context,
@@ -418,8 +521,51 @@ class _GlpiInventoryScreenState extends State<GlpiInventoryScreen> {
               const SizedBox(height: 16),
               _InventoryNotice(canManage: _canManage),
               const SizedBox(height: 16),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                physics: const BouncingScrollPhysics(),
+                child: Row(
+                  children: [
+                    'Todos',
+                    ..._assets.map((a) => a.typeLabel).toSet().toList()..sort()
+                  ]
+                      .map(
+                        (category) => Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: ChoiceChip(
+                            label: Text(category),
+                            selected: _selectedCategory == category,
+                            onSelected: (selected) {
+                              if (selected) {
+                                setState(() => _selectedCategory = category);
+                              }
+                            },
+                            selectedColor: AppColors.primaryBlue.withValues(
+                              alpha: 0.2,
+                            ),
+                            labelStyle: TextStyle(
+                              color: _selectedCategory == category
+                                  ? AppColors.primaryBlue
+                                  : Colors.black87,
+                              fontWeight: _selectedCategory == category
+                                  ? FontWeight.bold
+                                  : FontWeight.normal,
+                            ),
+                            backgroundColor: Colors.white,
+                            side: BorderSide(
+                              color: _selectedCategory == category 
+                                  ? AppColors.primaryBlue.withValues(alpha: 0.5) 
+                                  : Colors.black26,
+                            ),
+                          ),
+                        ),
+                      )
+                      .toList(),
+                ),
+              ),
+              const SizedBox(height: 16),
               CustomTextField(
-                label: 'Buscar activo',
+                label: 'Buscar en $_selectedCategory',
                 hint: 'Nombre, serie, inventario, marca, modelo o usuario',
                 controller: _searchController,
                 prefixIcon: Icons.search,
@@ -456,6 +602,7 @@ class _GlpiInventoryScreenState extends State<GlpiInventoryScreen> {
                       canManage: _canManage && asset.supportsCrud,
                       onEdit: () => _openEditor(asset: asset),
                       onDelete: () => _deleteAsset(asset),
+                      onShowDetails: () => _showAssetDetails(asset),
                     ),
                   ),
                 ),
@@ -473,12 +620,14 @@ class _AssetCard extends StatelessWidget {
     required this.canManage,
     required this.onEdit,
     required this.onDelete,
+    required this.onShowDetails,
   });
 
   final InventoryAsset asset;
   final bool canManage;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
+  final VoidCallback onShowDetails;
 
   @override
   Widget build(BuildContext context) {
@@ -559,13 +708,28 @@ class _AssetCard extends StatelessWidget {
             children: [
               _AssetBadge(
                 label: 'Serie',
-                value: asset.serial.isEmpty ? 'N/D' : asset.serial,
+                value: asset.serial.isEmpty || asset.serial == '0' ? 'N/D' : asset.serial,
               ),
-              _AssetBadge(label: 'Marca', value: asset.manufacturer),
-              _AssetBadge(label: 'Modelo', value: asset.model),
-              _AssetBadge(label: 'Estado', value: asset.status),
-              _AssetBadge(label: 'Ubicacion', value: asset.location),
-              _AssetBadge(label: 'Asignado a', value: asset.ownerName),
+              _AssetBadge(
+                label: 'Marca', 
+                value: asset.manufacturer.isEmpty || asset.manufacturer == '0' ? 'N/D' : asset.manufacturer,
+              ),
+              _AssetBadge(
+                label: 'Modelo', 
+                value: asset.model.isEmpty || asset.model == '0' ? 'N/D' : asset.model,
+              ),
+              _AssetBadge(
+                label: 'Estado', 
+                value: asset.status.isEmpty || asset.status == '0' ? 'N/D' : asset.status,
+              ),
+              _AssetBadge(
+                label: 'Ubicacion', 
+                value: asset.location.isEmpty || asset.location == '0' ? 'Sin ubicar' : asset.location,
+              ),
+              _AssetBadge(
+                label: 'Asignado a', 
+                value: asset.ownerName.isEmpty || asset.ownerName == '0' ? 'Nadie' : asset.ownerName,
+              ),
             ],
           ),
           if (!asset.supportsCrud) ...[
@@ -583,6 +747,22 @@ class _AssetCard extends StatelessWidget {
             const SizedBox(height: 12),
             Text(asset.comment),
           ],
+          const SizedBox(height: 16),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: onShowDetails,
+              icon: const Icon(Icons.info_outline, size: 18),
+              label: const Text('Ver todos los detalles (GLPI raw)'),
+              style: OutlinedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                side: BorderSide(color: Colors.white.withValues(alpha: 0.3)),
+              ),
+            ),
+          ),
         ],
       ),
     );
