@@ -587,10 +587,12 @@ class GlpiApiService {
                 addUnique(profile['entities']);
               }
               // 2. Intentar buscar entidades por nombres comunes si el perfil sugiere acceso
-              final profileName = profile['name']?.toString().toLowerCase() ?? '';
-              if (profileName.contains('admin') || profileName.contains('super')) {
+              final profileName =
+                  profile['name']?.toString().toLowerCase() ?? '';
+              if (profileName.contains('admin') ||
+                  profileName.contains('super')) {
                 // Si es admin, intentamos buscar 'oscar' explícitamente en este contexto
-                knownNames.add('oscar'); 
+                knownNames.add('oscar');
               }
             }
           }
@@ -647,8 +649,9 @@ class GlpiApiService {
         method: 'POST',
         url: '${currentSession.apiUrl}/changeActiveEntities',
         body: {
-          'entities_id': entityId, 
-          'is_recursive': false // Cambiado a false para no jalar datos de otros
+          'entities_id': entityId,
+          'is_recursive':
+              false, // Cambiado a false para no jalar datos de otros
         },
       );
     } catch (e) {
@@ -656,7 +659,8 @@ class GlpiApiService {
       try {
         await _performRequest(
           method: 'GET',
-          url: '${currentSession.apiUrl}/changeActiveEntities?entities_id=$entityId&is_recursive=0',
+          url:
+              '${currentSession.apiUrl}/changeActiveEntities?entities_id=$entityId&is_recursive=0',
         );
       } catch (_) {
         rethrow;
