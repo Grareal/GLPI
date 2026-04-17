@@ -106,6 +106,17 @@ class GlpiApiService {
     } else {
       config.value = updatedConfig;
     }
+
+    if (workingConfig.entityId != null &&
+        workingConfig.entityId != builtSession.activeEntityId) {
+      try {
+        await switchEntity(workingConfig.entityId!);
+        return session.value ?? builtSession;
+      } catch (_) {
+        // Ignoramos error en el auto-switch para no bloquear el login.
+      }
+    }
+
     return builtSession;
   }
 
@@ -175,6 +186,17 @@ class GlpiApiService {
           lastLoginName: builtSession.loginName,
         ),
       );
+
+      if (workingConfig.entityId != null &&
+          workingConfig.entityId != builtSession.activeEntityId) {
+        try {
+          await switchEntity(workingConfig.entityId!);
+          return session.value ?? builtSession;
+        } catch (_) {
+          // Ignoramos error en el auto-switch.
+        }
+      }
+
       return builtSession;
     } on GlpiApiException catch (error) {
       if (error.statusCode == 400 || error.statusCode == 401) {
@@ -280,10 +302,18 @@ class GlpiApiService {
     String itemType, {
     int start = 0,
     int end = 199,
+    Map<String, dynamic>? params,
   }) async {
+    String queryParams = 'range=$start-$end&expand_dropdowns=true';
+    if (params != null) {
+      params.forEach((key, value) {
+        queryParams += '&$key=$value';
+      });
+    }
+
     final response = await _performRequest(
       method: 'GET',
-      url: '$_sessionApiUrl/$itemType/?range=$start-$end&expand_dropdowns=true',
+      url: '$_sessionApiUrl/$itemType/?$queryParams',
     );
     if (response is Map<String, dynamic> && response['value'] is List) {
       return (response['value'] as List)
@@ -460,17 +490,149 @@ class GlpiApiService {
   }
 
   Future<List<Map<String, dynamic>>> getAvailableEntities() async {
-    final response = await _performRequest(
-      method: 'GET',
-      url: '$_sessionApiUrl/getMyEntities?is_recursive=true',
-    );
-    if (response is List) {
-      return response
-          .whereType<Map>()
-          .map((item) => Map<String, dynamic>.from(item))
-          .toList();
+    final currentSession = session.value;
+    List<Map<String, dynamic>> combined = [];
+
+    // Función auxiliar para normalizar y agregar elementos únicos
+    void addUnique(dynamic source) {
+      if (source == null) return;
+      List? list;
+      if (source is List) {
+        list = source;
+      } else if (source is Map) {
+        // GLPI puede devolver los datos en diferentes claves según la versión/configuración
+        list =
+            source['data'] ??
+            source['value'] ??
+            source['myentities'] ??
+            source['entities'];
+      }
+
+      if (list != null) {
+        for (var item in list) {
+          if (item is Map) {
+            final mapItem = Map<String, dynamic>.from(item);
+            final id = (mapItem['id'] ?? mapItem['2'] ?? '').toString();
+            if (id.isNotEmpty &&
+                !combined.any((e) => e['id'].toString() == id)) {
+              combined.add(mapItem);
+            }
+          }
+        }
+      }
     }
-    return const [];
+
+    // PASO 0: Sincronizar sesión actual (sin forzar Modo Maestro)
+    // Simplemente verificamos que la sesión esté sana antes de buscar
+    if (currentSession == null) return combined;
+
+    // PASO 1: Búsqueda Directa por nombres conocidos (como oscar y pipe)
+    // A veces la búsqueda general falla pero la específica no.
+    final knownNames = ['oscar', 'pipe', 'vidanta'];
+    for (var name in knownNames) {
+      try {
+        final res = await searchItemsByCriteria(
+          'Entity',
+          fieldId: 1,
+          value: name,
+          searchType: 'contains',
+        );
+        for (var item in res) {
+          if (item is Map) {
+            final id = (item['2'] ?? item['id'] ?? '').toString();
+            final n = (item['1'] ?? item['name'] ?? item['completename'] ?? '')
+                .toString();
+            if (id.isNotEmpty && n.isNotEmpty) {
+              if (!combined.any((e) => e['id'].toString() == id)) {
+                combined.add({'id': id, 'name': n, 'completename': n});
+              }
+            }
+          }
+        }
+      } catch (_) {}
+    }
+
+    // PASO 2: Prueba de múltiples endpoints y formatos
+    final endpoints = [
+      '/getMyEntities?is_recursive=true',
+      '/Entity?is_recursive=true&expand_dropdowns=true',
+      '/Entity?expand_dropdowns=true&is_recursive=1',
+    ];
+
+    for (var endpoint in endpoints) {
+      try {
+        final res = await _performRequest(
+          method: 'GET',
+          url: '$_sessionApiUrl$endpoint',
+        );
+        addUnique(res);
+      } catch (_) {}
+    }
+
+    // PASO 3: Extracción desde los datos de sesión (Get Full Session)
+    if (currentSession != null && currentSession.raw != null) {
+      try {
+        final raw = currentSession.raw!;
+        final sessionEntities = raw['session']?['glpiactiveentities'];
+        if (sessionEntities != null) {
+          addUnique(sessionEntities);
+        }
+
+        final profiles = raw['session']?['glpiprofiles'];
+        if (profiles is Map) {
+          for (var profile in profiles.values) {
+            if (profile is Map) {
+              // 1. Entidades directas del perfil
+              if (profile['entities'] != null) {
+                addUnique(profile['entities']);
+              }
+              // 2. Intentar buscar entidades por nombres comunes si el perfil sugiere acceso
+              final profileName = profile['name']?.toString().toLowerCase() ?? '';
+              if (profileName.contains('admin') || profileName.contains('super')) {
+                // Si es admin, intentamos buscar 'oscar' explícitamente en este contexto
+                knownNames.add('oscar'); 
+              }
+            }
+          }
+        }
+      } catch (_) {}
+    }
+
+    // PASO 3: Motor de búsqueda universal y Jerárquico
+    try {
+      // Intentamos buscar todas las entidades
+      final searched = await searchItemsByCriteria(
+        'Entity',
+        fieldId: 1,
+        value: '',
+        searchType: 'contains',
+      );
+      for (var item in searched) {
+        if (item is Map) {
+          final id = (item['2'] ?? item['id'] ?? '').toString();
+          final name = (item['1'] ?? item['name'] ?? item['completename'] ?? '')
+              .toString();
+          if (id.isNotEmpty && name.isNotEmpty) {
+            if (!combined.any((e) => e['id'].toString() == id)) {
+              combined.add({'id': id, 'name': name, 'completename': name});
+            }
+          }
+        }
+      }
+    } catch (_) {}
+
+    // Si después de todo solo hay 1, intentamos una petición desesperada al diccionario de Entidades
+    if (combined.length <= 1) {
+      try {
+        final rawEntityList = await _performRequest(
+          method: 'GET',
+          url: '$_sessionApiUrl/Entity/?is_recursive=1&range=0-100',
+        );
+        addUnique(rawEntityList);
+      } catch (_) {}
+    }
+
+    return combined;
   }
 
   Future<void> switchEntity(int entityId) async {
@@ -479,11 +641,27 @@ class GlpiApiService {
       throw const GlpiApiException('No existe una sesion activa en GLPI.');
     }
 
-    await _performRequest(
-      method: 'POST',
-      url: '${currentSession.apiUrl}/changeActiveEntities',
-      body: {'entities_id': entityId, 'is_recursive': true},
-    );
+    try {
+      // Intento 1: POST Limpio (Con recursividad en false para AISLAR datos)
+      await _performRequest(
+        method: 'POST',
+        url: '${currentSession.apiUrl}/changeActiveEntities',
+        body: {
+          'entities_id': entityId, 
+          'is_recursive': false // Cambiado a false para no jalar datos de otros
+        },
+      );
+    } catch (e) {
+      // Intento 2: GET Fallback
+      try {
+        await _performRequest(
+          method: 'GET',
+          url: '${currentSession.apiUrl}/changeActiveEntities?entities_id=$entityId&is_recursive=0',
+        );
+      } catch (_) {
+        rethrow;
+      }
+    }
 
     final entityPayload = await _performRequest(
       method: 'GET',
@@ -570,6 +748,13 @@ class GlpiApiService {
         }
         return _decodeResponse(response.body);
       }
+
+      // Log detallado para desarrollo/soporte
+      print('--- ERROR API GLPI ---');
+      print('URL: $url');
+      print('Status: ${response.statusCode}');
+      print('Body: ${response.body}');
+      print('----------------------');
 
       throw GlpiApiException(
         _extractErrorMessage(response.body, response.statusCode),

@@ -486,6 +486,7 @@ class HistoryRecord {
     required this.itemId,
     required this.userName,
     required this.date,
+    required this.entitiesId,
     required this.raw,
   });
 
@@ -509,6 +510,7 @@ class HistoryRecord {
         map['users_id'],
       ], fallback: 'Sistema'),
       date: _firstNonEmpty([map['date_mod'], map['date_creation']]),
+      entitiesId: _tryParseInt(map['entities_id']),
       raw: Map<String, dynamic>.from(map),
     );
   }
@@ -520,6 +522,7 @@ class HistoryRecord {
   final int? itemId;
   final String userName;
   final String date;
+  final int? entitiesId;
   final Map<String, dynamic> raw;
 }
 

@@ -1,6 +1,7 @@
 import '../models/glpi_models.dart';
 import 'glpi_api_service.dart';
 import 'glpi_inventory_repository.dart';
+import 'glpi_offline_repository.dart';
 
 class GlpiTicketsRepository {
   GlpiTicketsRepository._();
@@ -71,6 +72,46 @@ class GlpiTicketsRepository {
     ].join('\n');
 
     final title = '$code | $requesterName | ${assets.length} activo(s)';
+    
+    // Si estamos en modo offline, guardamos localmente
+    if (GlpiOfflineRepository.instance.isOfflineMode.value) {
+      final offlineData = {
+        'name': title,
+        'content': content,
+        'status': 1,
+        'urgency': 3,
+        'impact': 3,
+        'priority': 3,
+        'type': 1,
+        'users_id_recipient': requesterUserId,
+        'assets': assets.map((a) => {
+          'id': a.id,
+          'itemtype': a.itemType,
+          'name': a.name
+        }).toList(),
+      };
+      
+      await GlpiOfflineRepository.instance.queueAction(
+        OfflineActionType.createResguardo, 
+        offlineData
+      );
+      
+      // Simulamos un ID de ticket temporal o usamos el timestamp
+      final ticketId = DateTime.now().millisecondsSinceEpoch;
+      
+      // Actualizamos cache local de activos inmediatamente
+      for (final asset in assets) {
+        await GlpiInventoryRepository.instance.updateAssetOwner(
+          asset.itemType,
+          asset.id,
+          requesterUserId,
+          requesterName,
+        );
+      }
+      
+      return {'ticketId': ticketId, 'code': code, 'isOffline': true};
+    }
+
     final ticketId = await GlpiApiService.instance.createItem('Ticket', {
       'name': title,
       'content': content,

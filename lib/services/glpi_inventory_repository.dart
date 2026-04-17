@@ -74,54 +74,61 @@ class GlpiInventoryRepository {
     }
   }
 
-  // Descarga en bloque en el background, sin detener las pantallas
+  // Descarga optimizada en paralelo para mayor velocidad
   Future<void> syncSilently() async {
     if (_isSyncing) return;
     _isSyncing = true;
 
-    if (_cachedAssets.isEmpty) {
-      await loadCache();
-    }
-
-    final newAssets = <InventoryAsset>[];
-    const int pageSize = 500; 
-
-    for (final type in _inventoryTypes) {
-      int start = 0;
-      while (start < _limitPerType) {
-        try {
-          final page = await GlpiApiService.instance
-              .listItems(type, start: start, end: start + pageSize - 1)
-              .timeout(const Duration(seconds: 40)); 
-
-          if (page.isEmpty) break;
-
-          final parsed = page
-              .map((item) => InventoryAsset.fromMap(item, itemType: type))
-              .toList();
-
-          newAssets.addAll(parsed);
-
-          if (page.length < pageSize) {
-            break;
-          }
-          start += pageSize;
-        } catch (e) {
-          break; // Timeout o error, pasar al siguiente modulo de GLPI
-        }
+    try {
+      if (_cachedAssets.isEmpty) {
+        await loadCache();
       }
+
+      final List<Future<List<InventoryAsset>>> futures = _inventoryTypes.map((type) async {
+        final typeAssets = <InventoryAsset>[];
+        int start = 0;
+        const int pageSize = 500;
+
+        try {
+          while (start < _limitPerType) {
+            final page = await GlpiApiService.instance
+                .listItems(type, start: start, end: start + pageSize - 1)
+                .timeout(const Duration(seconds: 25));
+
+            if (page.isEmpty) break;
+
+            final parsed = page
+                .map((item) => InventoryAsset.fromMap(item, itemType: type))
+                .toList();
+            
+            typeAssets.addAll(parsed);
+
+            // Si la página no está llena, es que no hay más
+            if (page.length < pageSize) break;
+            start += pageSize;
+          }
+          return typeAssets;
+        } catch (e) {
+          debugPrint('Error crítico cargando tipo $type: $e');
+          return typeAssets; // Devolvemos lo que hayamos alcanzado a bajar
+        }
+      }).toList();
+
+      final results = await Future.wait(futures);
+      final newAssets = results.expand((x) => x).toList();
+
+      _cachedAssets = newAssets;
+      _cachedAssets.sort((a, b) {
+        final tc = a.typeLabel.compareTo(b.typeLabel);
+        if (tc != 0) return tc;
+        return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+      });
+      
+      totalAssets.value = _cachedAssets.length;
+      await saveCache();
+    } finally {
+      _isSyncing = false;
     }
-
-    _cachedAssets = newAssets;
-    _cachedAssets.sort((a, b) {
-      final tc = a.typeLabel.compareTo(b.typeLabel);
-      if (tc != 0) return tc;
-      return a.name.toLowerCase().compareTo(b.name.toLowerCase());
-    });
-    totalAssets.value = _cachedAssets.length;
-
-    await saveCache();
-    _isSyncing = false;
   }
 
   // Wrapper robusto para pantallas que esperaban la lectura antigua

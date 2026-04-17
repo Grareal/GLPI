@@ -6,6 +6,7 @@ import '../services/glpi_api_service.dart';
 import '../services/glpi_auth_service.dart';
 import '../services/performance_service.dart';
 import '../services/theme_service.dart';
+import '../services/glpi_offline_repository.dart';
 import '../themes/app_colors.dart';
 import '../widgets/index.dart';
 
@@ -23,6 +24,7 @@ class _GlpiSettingsScreenState extends State<GlpiSettingsScreen> {
   late final TextEditingController _aliasController;
 
   bool _saving = false;
+  bool _loadingEntities = false;
   bool _hideUserToken = true;
   bool _hideAppToken = true;
   List<Map<String, dynamic>> _entities = const [];
@@ -52,12 +54,38 @@ class _GlpiSettingsScreenState extends State<GlpiSettingsScreen> {
   }
 
   Future<void> _loadEntities() async {
+    if (_loadingEntities) return;
+    setState(() => _loadingEntities = true);
     try {
       final items = await GlpiApiService.instance.getAvailableEntities();
       if (!mounted) return;
-      setState(() => _entities = items);
-    } catch (_) {
-      // Sin sesion valida no mostramos selector de entidades.
+      setState(() {
+        _entities = items;
+        // Si no hay entidad seleccionada pero solo hay una disponible, la sugerimos.
+        if (_selectedEntityId == null && items.length == 1) {
+          _selectedEntityId = int.tryParse(items.first['id'].toString());
+        }
+      });
+      if (items.isNotEmpty && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Se encontraron ${items.length} entidades.'),
+            duration: const Duration(seconds: 2),
+          ),
+        );
+      }
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Error cargando entidades: $error'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _loadingEntities = false);
+      }
     }
   }
 
@@ -218,28 +246,64 @@ class _GlpiSettingsScreenState extends State<GlpiSettingsScreen> {
                       setState(() => _hideAppToken = !_hideAppToken);
                     },
                   ),
-                  if (_entities.isNotEmpty) ...[
+                  if (session != null) ...[
                     const SizedBox(height: 16),
-                    DropdownButtonFormField<int>(
-                      initialValue: _selectedEntityId,
-                      decoration: const InputDecoration(
-                        labelText: 'Entidad activa',
-                        prefixIcon: Icon(Icons.account_tree_outlined),
-                      ),
-                      items: _entities
-                          .map(
-                            (entity) => DropdownMenuItem<int>(
-                              value: int.tryParse(entity['id'].toString()),
-                              child: Text(
-                                entity['name']?.toString() ?? 'Entidad',
+                    if (_loadingEntities)
+                      const Center(
+                        child: Padding(
+                          padding: EdgeInsets.all(8.0),
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                      )
+                    else if (_entities.isNotEmpty)
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                    Expanded(
+                      child: DropdownButtonFormField<int>(
+                        isExpanded: true,
+                        value: _selectedEntityId,
+                        decoration: const InputDecoration(
+                          labelText: 'Cambiar entidad activa',
+                          prefixIcon: Icon(Icons.account_tree_outlined),
+                          helperText: 'Selecciona la entidad para trabajar.',
+                        ),
+                        items: _entities
+                            .map(
+                              (entity) => DropdownMenuItem<int>(
+                                value: int.tryParse(
+                                  entity['id'].toString(),
+                                ),
+                                child: Text(
+                                  (entity['completename'] ??
+                                          entity['name'])
+                                      ?.toString() ??
+                                      'Entidad',
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontSize: 13),
+                                ),
                               ),
-                            ),
-                          )
-                          .toList(),
-                      onChanged: (value) {
-                        setState(() => _selectedEntityId = value);
-                      },
+                            )
+                            .toList(),
+                        onChanged: (value) {
+                          setState(() => _selectedEntityId = value);
+                        },
+                      ),
                     ),
+                          const SizedBox(width: 8),
+                          IconButton(
+                            onPressed: _loadEntities,
+                            icon: const Icon(Icons.refresh),
+                            tooltip: 'Recargar entidades',
+                          ),
+                        ],
+                      )
+                    else
+                      OutlinedButton.icon(
+                        onPressed: _loadEntities,
+                        icon: const Icon(Icons.sync_outlined),
+                        label: const Text('Cargar entidades disponibles'),
+                      ),
                   ],
                   const SizedBox(height: 16),
                   ValueListenableBuilder<ThemeMode>(
@@ -296,6 +360,47 @@ class _GlpiSettingsScreenState extends State<GlpiSettingsScreen> {
                         onChanged: (value) {
                           PerformanceService.instance.setShowFpsOverlay(value);
                         },
+                      );
+                    },
+                  ),
+                  ValueListenableBuilder<bool>(
+                    valueListenable: GlpiOfflineRepository.instance.isOfflineMode,
+                    builder: (context, enabled, _) {
+                      return SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('Modo Trabajo Offline'),
+                        subtitle: const Text(
+                          'Permite realizar resguardos sin internet y sincronizar despues.',
+                        ),
+                        value: enabled,
+                        onChanged: (value) async {
+                          await GlpiOfflineRepository.instance.toggleOfflineMode(value);
+                          if (mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(value 
+                                  ? 'Modo Offline activado. Los cambios se guardaran localmente.' 
+                                  : 'Modo Online activado. Recuerda sincronizar tus pendientes.'),
+                                backgroundColor: value ? AppColors.primaryBlue : AppColors.success,
+                              ),
+                            );
+                          }
+                        },
+                      );
+                    },
+                  ),
+                  ValueListenableBuilder<List<OfflineAction>>(
+                    valueListenable: GlpiOfflineRepository.instance.pendingActions,
+                    builder: (context, actions, _) {
+                      if (actions.isEmpty) return const SizedBox.shrink();
+                      return Padding(
+                        padding: const EdgeInsets.only(top: 8, bottom: 8),
+                        child: CustomButton(
+                          label: 'Sincronizar ${actions.length} pendientes',
+                          onPressed: () => GlpiOfflineRepository.instance.syncPendingActions(context),
+                          icon: Icons.cloud_upload_outlined,
+                          backgroundColor: Colors.orange,
+                        ),
                       );
                     },
                   ),
