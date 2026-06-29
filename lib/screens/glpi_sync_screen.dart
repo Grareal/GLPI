@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../services/index.dart';
 import '../themes/app_colors.dart';
-import '../widgets/index.dart';
 
 class GlpiSyncScreen extends StatefulWidget {
   const GlpiSyncScreen({super.key});

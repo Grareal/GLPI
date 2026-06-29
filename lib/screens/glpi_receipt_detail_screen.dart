@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import '../models/glpi_models.dart';
 import '../services/glpi_api_service.dart';
-import '../services/glpi_tickets_repository.dart';
 import '../themes/app_colors.dart';
 import '../widgets/index.dart';
 import 'package:url_launcher/url_launcher.dart';

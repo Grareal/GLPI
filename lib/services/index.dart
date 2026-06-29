@@ -1,5 +1,6 @@
 export 'auth_service.dart';
 export 'glpi_api_service.dart';
+export 'glpi_service.dart';
 export 'glpi_auth_service.dart';
 export 'glpi_history_repository.dart';
 export 'glpi_inventory_repository.dart';

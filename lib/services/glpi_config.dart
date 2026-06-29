@@ -5,9 +5,9 @@ class GlpiConfig {
   static const String _appTokenKey = 'glpi_app_token';
   static const String _userTokenKey = 'glpi_user_token';
 
-  static const String defaultBaseUrl = 'http://10.23.20.179/glpi/api.php/v1';
-  static const String defaultAppToken = 'E9liKGM8vEDnkQ4EjSKYu4ZH0J1BpIfMI0O7TrYw';
-  static const String defaultUserToken = 'ExLxmO77xWe7TFI28MHUWH57eY4H2cpHTK5F0qFd';
+  static const String defaultBaseUrl = 'http://localhost:8081/apirest.php';
+  static const String defaultAppToken = 'bT9kC9HWfYR5w98cIAfvyw4UERp7YvhmpPWKxGPZ';
+  static const String defaultUserToken = 'ljXhu2h2aJtTCTBuWwKVE6HIbWgn2yCw6yPsj5CV';
 
   static Future<void> saveConfig({
     required String baseUrl,

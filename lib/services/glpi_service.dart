@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../models/glpi_asset.dart';
-import '../models/inventory_item.dart';
 import 'glpi_config.dart';
 import '../models/user.dart';
 

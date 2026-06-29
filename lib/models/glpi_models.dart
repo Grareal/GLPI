@@ -12,11 +12,11 @@ class GlpiConfig {
 
   factory GlpiConfig.defaults() {
     return const GlpiConfig(
-      serverUrl: 'http://10.23.20.179/apirest.php',
-      userToken: 'ExLxmO77xWe7TFI28MHUWH57eY4H2cpHTK5F0qFd',
-      appToken: 'E9liKGM8vEDnkQ4EjSKYu4ZH0J1BpIfMI0O7TrYw',
+      serverUrl: 'http://localhost:8081/apirest.php',
+      userToken: 'ljXhu2h2aJtTCTBuWwKVE6HIbWgn2yCw6yPsj5CV',
+      appToken: 'bT9kC9HWfYR5w98cIAfvyw4UERp7YvhmpPWKxGPZ',
       alias: 'Administrador GLPI',
-      lastLoginName: 'pipe',
+      lastLoginName: 'glpi',
     );
   }
 
