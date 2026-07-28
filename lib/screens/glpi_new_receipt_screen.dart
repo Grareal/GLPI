@@ -7,10 +7,12 @@ import 'package:path_provider/path_provider.dart';
 import 'package:printing/printing.dart';
 
 import '../models/glpi_models.dart';
+import '../models/legacy_models.dart';
 import '../services/glpi_api_service.dart';
 import '../services/glpi_inventory_repository.dart';
 import '../services/glpi_tickets_repository.dart';
 import '../services/glpi_users_repository.dart';
+import '../services/legacy_api_service.dart';
 import '../themes/app_colors.dart';
 import '../widgets/index.dart';
 import '../services/receipt_pdf_service.dart';
@@ -26,6 +28,7 @@ class GlpiNewReceiptScreen extends StatefulWidget {
 
 class _GlpiNewReceiptScreenState extends State<GlpiNewReceiptScreen> {
   final _assetSearchController = TextEditingController();
+  final _employeeClaveController = TextEditingController();
   final _locationController = TextEditingController();
   final _departmentController = TextEditingController();
   final _positionController = TextEditingController();
@@ -41,14 +44,21 @@ class _GlpiNewReceiptScreenState extends State<GlpiNewReceiptScreen> {
   final ReceiptNotificationConfig _notificationConfig =
       const ReceiptNotificationConfig();
 
-  bool _loading = true;
   bool _submitting = false;
-  List<GlpiUserRecord> _users = const [];
   List<InventoryAsset> _assets = const [];
   final Set<String> _selectedAssetKeys = <String>{};
-  int? _selectedUserId;
   String _movementType = 'Asignacion';
   String _loanType = 'Interno';
+
+  // Legacy employee lookup state
+  List<LegacyEmpresa> _empresas = [];
+  String? _selectedEmpresaClave;
+  String? _selectedEmpresaNombre;
+  LegacyEmpleado? _foundEmpleado;
+  bool _searchingEmpleado = false;
+  bool _hasSearchedEmpleado = false;
+  int? _glpiUserId;
+  String _glpiUserName = '';
 
   bool get _canManage {
     final session = GlpiApiService.instance.session.value;
@@ -58,9 +68,8 @@ class _GlpiNewReceiptScreenState extends State<GlpiNewReceiptScreen> {
   @override
   void initState() {
     super.initState();
-    _loadData();
-
     _assetSearchController.addListener(_onSearchListener);
+    _loadEmpresas();
     final session = GlpiApiService.instance.session.value;
     if (session != null) {
       _approvedByController.text = session.displayName;
@@ -72,6 +81,7 @@ class _GlpiNewReceiptScreenState extends State<GlpiNewReceiptScreen> {
     _assetSearchController.removeListener(_onSearchListener);
     _searchDebounce?.cancel();
     _assetSearchController.dispose();
+    _employeeClaveController.dispose();
     _locationController.dispose();
     _departmentController.dispose();
     _positionController.dispose();
@@ -104,29 +114,114 @@ class _GlpiNewReceiptScreenState extends State<GlpiNewReceiptScreen> {
     setState(() => _assets = results);
   }
 
-  Future<void> _loadData() async {
+  Future<void> _loadEmpresas() async {
+    if (_empresas.isNotEmpty) return;
     try {
-      final results = await Future.wait([
-        GlpiUsersRepository.instance.fetchUsers(),
-        GlpiInventoryRepository.instance.queryAssets(limit: 200),
-      ]);
+      final empresas = await LegacyApiService.instance.getEmpresas();
+      if (!mounted) return;
+      setState(() => _empresas = empresas);
+    } catch (_) {}
+  }
 
+  Future<void> _searchEmpleado() async {
+    final empresa = _selectedEmpresaClave;
+    final clave = _employeeClaveController.text.trim();
+    if (empresa == null || empresa.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Selecciona una empresa primero.'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+      return;
+    }
+    if (clave.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Ingresa la clave del empleado.'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+      return;
+    }
+
+    setState(() {
+      _searchingEmpleado = true;
+      _hasSearchedEmpleado = true;
+      _foundEmpleado = null;
+      _glpiUserId = null;
+      _glpiUserName = '';
+    });
+
+    try {
+      final empleado =
+          await LegacyApiService.instance.getEmpleado(empresa, clave);
       if (!mounted) return;
+
+      if (empleado == null) {
+        setState(() => _searchingEmpleado = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Empleado no encontrado. Verifica la clave.'),
+            backgroundColor: AppColors.error,
+          ),
+        );
+        return;
+      }
+
+      _locationController.text = empleado.departamento;
+      _departmentController.text = empleado.departamento;
+      _positionController.text = empleado.puesto;
+      _siteController.text = '';
+      _companyController.text =
+          _selectedEmpresaNombre ?? empresa;
+
       setState(() {
-        _users = results[0] as List<GlpiUserRecord>;
-        _assets = results[1] as List<InventoryAsset>;
-        _loading = false;
+        _foundEmpleado = empleado;
+        _searchingEmpleado = false;
       });
-    } catch (error) {
+
+      await _matchGlpiUser(empleado);
+    } catch (e) {
       if (!mounted) return;
-      setState(() => _loading = false);
+      setState(() => _searchingEmpleado = false);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(error.toString()),
+          content: Text('Error al buscar empleado: $e'),
           backgroundColor: AppColors.error,
         ),
       );
     }
+  }
+
+  Future<void> _matchGlpiUser(LegacyEmpleado empleado) async {
+    try {
+      final users = await GlpiUsersRepository.instance.fetchUsers();
+      final nameParts = empleado.nombre.toLowerCase().split(' ');
+      final empClave =
+          _employeeClaveController.text.trim();
+
+      GlpiUserRecord? match;
+      for (final user in users) {
+        final displayLower = user.displayName.toLowerCase();
+        final allMatch = nameParts
+            .every((part) => displayLower.contains(part));
+        final empMatch = user.employeeNumber.isNotEmpty &&
+            empClave == user.employeeNumber;
+        if (allMatch || empMatch) {
+          match = user;
+          break;
+        }
+      }
+
+      if (match != null && mounted) {
+        final m = match;
+        setState(() {
+          _glpiUserId = m.id;
+          _glpiUserName = m.displayName;
+        });
+      }
+    } catch (_) {}
   }
 
   List<InventoryAsset> get _filteredAssets {
@@ -224,15 +319,21 @@ class _GlpiNewReceiptScreenState extends State<GlpiNewReceiptScreen> {
   Future<void> _submit() async {
     if (!_canManage) return;
 
-    final requester = _users.cast<GlpiUserRecord?>().firstWhere(
-      (user) => user?.id == _selectedUserId,
-      orElse: () => null,
-    );
-    if (requester == null) {
+    if (_foundEmpleado == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Busca y selecciona un empleado primero.'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+      return;
+    }
+
+    if (_glpiUserId == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-            'Selecciona el usuario al que se asignaran los activos.',
+            'El empleado no existe en GLPI. Registralo primero en el catalogo de usuarios.',
           ),
           backgroundColor: AppColors.error,
         ),
@@ -276,11 +377,15 @@ class _GlpiNewReceiptScreenState extends State<GlpiNewReceiptScreen> {
     Uint8List? elaboratedSignature;
     Uint8List? approvedSignature;
 
+    final requesterName = _glpiUserName.isNotEmpty
+        ? _glpiUserName
+        : _foundEmpleado!.nombre;
+
     if (signNow) {
       responsibleSignature = await showSignaturePadDialog(
         context,
         title: 'Firma del responsable',
-        subtitle: 'Firma de ${requester.displayName}',
+        subtitle: 'Firma de $requesterName',
       );
       if (responsibleSignature == null || !mounted) return;
 
@@ -304,8 +409,8 @@ class _GlpiNewReceiptScreenState extends State<GlpiNewReceiptScreen> {
     setState(() => _submitting = true);
     try {
       final result = await GlpiTicketsRepository.instance.createResguardo(
-        requesterUserId: requester.id,
-        requesterName: requester.displayName,
+        requesterUserId: _glpiUserId!,
+        requesterName: requesterName,
         assets: _selectedAssets,
         movementType: _movementType,
         loanType: _loanType,
@@ -328,8 +433,8 @@ class _GlpiNewReceiptScreenState extends State<GlpiNewReceiptScreen> {
       final receiptDate = DateTime.now().toIso8601String().split('T')[0];
       final Map<String, String> receiptData = {
         'folio': code.toString(),
-        'employeeName': requester.displayName,
-        'employeeNumber': requester.employeeNumber ?? '',
+        'employeeName': requesterName,
+        'employeeNumber': _employeeClaveController.text,
         'position': _positionController.text,
         'department': _departmentController.text,
         'receiptDate': receiptDate,
@@ -381,7 +486,7 @@ class _GlpiNewReceiptScreenState extends State<GlpiNewReceiptScreen> {
           }
           await GlpiApiService.instance.uploadDocument(
             itemType: 'Ticket',
-            itemId: int.tryParse(result['ticketId'].toString()) ?? requester.id,
+            itemId: int.tryParse(result['ticketId'].toString()) ?? _glpiUserId!,
             filename: 'resguardo_${code}_firmado.pdf',
             bytes: pdfBytes,
           );
@@ -390,12 +495,11 @@ class _GlpiNewReceiptScreenState extends State<GlpiNewReceiptScreen> {
         }
 
         final to = _notificationConfig.buildToRecipients(
-          employeeEmail: requester.email,
+          employeeEmail: '',
         );
         final cc = _notificationConfig.buildCcRecipients();
 
         if (kIsWeb) {
-          // En web compartimos o descargamos el PDF
           await Printing.sharePdf(
             bytes: pdfBytes,
             filename: 'resguardo_$code.pdf',
@@ -411,7 +515,6 @@ class _GlpiNewReceiptScreenState extends State<GlpiNewReceiptScreen> {
             ),
           );
         } else {
-          // En mobile/desktop guardamos en un archivo temporal para enviarlo por correo
           final dir = await getApplicationDocumentsDirectory();
           final pdfFile = File('${dir.path}/resguardo_$code.pdf');
           await pdfFile.writeAsBytes(pdfBytes, flush: true);
@@ -420,9 +523,9 @@ class _GlpiNewReceiptScreenState extends State<GlpiNewReceiptScreen> {
             pdfFile: pdfFile,
             to: to,
             cc: cc,
-            subject: 'Resguardo $code - ${requester.displayName}',
+            subject: 'Resguardo $code - $requesterName',
             body:
-                'Adjunto el resguardo de activos asignados.\n\nUsuario: ${requester.displayName}\nActivos: ${_selectedAssets.length}\nFecha: $receiptDate',
+                'Adjunto el resguardo de activos asignados.\n\nUsuario: $requesterName\nActivos: ${_selectedAssets.length}\nFecha: $receiptDate',
           );
 
           if (!mounted) return;
@@ -473,108 +576,196 @@ class _GlpiNewReceiptScreenState extends State<GlpiNewReceiptScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Nuevo resguardo')),
       body: AnimatedBackground(
-        child: _loading
-            ? const Center(child: CircularProgressIndicator())
-            : ListView(
-                padding: const EdgeInsets.all(16),
-                children: [
-                  const AppHeroHeader(
-                    title: 'Asignacion de activos',
-                    subtitle:
-                        'Crea un resguardo y vincula los equipos seleccionados al usuario.',
-                    icon: Icons.assignment_outlined,
-                  ),
-                  const SizedBox(height: 16),
-                  if (!_canManage)
-                    Container(
-                      padding: const EdgeInsets.all(18),
-                      decoration: BoxDecoration(
-                        color: AppColors.warning.withValues(alpha: 0.10),
-                        borderRadius: BorderRadius.circular(20),
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            const AppHeroHeader(
+              title: 'Asignacion de activos',
+              subtitle:
+                  'Crea un resguardo y vincula los equipos seleccionados al usuario.',
+              icon: Icons.assignment_outlined,
+            ),
+            const SizedBox(height: 16),
+            if (!_canManage)
+              Container(
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  color: AppColors.warning.withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: const Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(Icons.lock_outline, color: AppColors.warning),
+                    SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        'Tu perfil no tiene permisos para crear resguardos o asignar activos.',
+                        style: TextStyle(
+                          color: AppColors.warning,
+                          height: 1.45,
+                        ),
                       ),
-                      child: const Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Icon(Icons.lock_outline, color: AppColors.warning),
-                          SizedBox(width: 12),
-                          Expanded(
-                            child: Text(
-                              'Tu perfil no tiene permisos para crear resguardos o asignar activos.',
-                              style: TextStyle(
-                                color: AppColors.warning,
-                                height: 1.45,
+                    ),
+                  ],
+                ),
+              )
+            else ...[
+              Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).cardColor,
+                  borderRadius: BorderRadius.circular(24),
+                ),
+                child: Column(
+                  children: [
+                    Autocomplete<LegacyEmpresa>(
+                      displayStringForOption: (option) =>
+                          option.empresaPlaza.isNotEmpty ? option.empresaPlaza : option.nombre,
+                      optionsBuilder: (TextEditingValue textEditingValue) {
+                        if (textEditingValue.text.isEmpty) {
+                          return _empresas;
+                        }
+                        final query = textEditingValue.text.toLowerCase();
+                        return _empresas.where((empresa) {
+                          return empresa.nombre.toLowerCase().contains(query) ||
+                              empresa.empresaPlaza.toLowerCase().contains(query) ||
+                              empresa.claveEmpresa.toLowerCase().contains(query);
+                        });
+                      },
+                      onSelected: (LegacyEmpresa selection) {
+                        setState(() {
+                          _selectedEmpresaClave = selection.claveEmpresa;
+                          _selectedEmpresaNombre = selection.empresaPlaza.isNotEmpty
+                              ? selection.empresaPlaza
+                              : selection.nombre;
+                          _foundEmpleado = null;
+                          _hasSearchedEmpleado = false;
+                          _glpiUserId = null;
+                          _glpiUserName = '';
+                        });
+                      },
+                      fieldViewBuilder: (context, controller, focusNode, onFieldSubmitted) {
+                        return CustomTextField(
+                          label: 'Empresa',
+                          hint: 'Buscar empresa',
+                          controller: controller,
+                          focusNode: focusNode,
+                          prefixIcon: Icons.business_center_outlined,
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          flex: 2,
+                          child: CustomTextField(
+                            label: 'Clave empleado',
+                            hint: 'Numero de nomina',
+                            controller: _employeeClaveController,
+                            prefixIcon: Icons.badge_outlined,
+                            onChanged: (_) {
+                              if (_hasSearchedEmpleado) {
+                                setState(() {
+                                  _foundEmpleado = null;
+                                  _hasSearchedEmpleado = false;
+                                  _glpiUserId = null;
+                                  _glpiUserName = '';
+                                });
+                              }
+                            },
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        SizedBox(
+                          height: 52,
+                          child: _searchingEmpleado
+                              ? const Center(child: CircularProgressIndicator())
+                              : FilledButton.icon(
+                                  onPressed: _searchEmpleado,
+                                  icon: const Icon(Icons.search),
+                                  label: const Text('Buscar'),
+                                ),
+                        ),
+                      ],
+                    ),
+                    if (_foundEmpleado != null) ...[
+                      const SizedBox(height: 12),
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: AppColors.success.withValues(alpha: 0.08),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.person, color: AppColors.success),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    _foundEmpleado!.nombre,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 15,
+                                    ),
+                                  ),
+                                  if (_foundEmpleado!.puesto.isNotEmpty)
+                                    Text(
+                                      _foundEmpleado!.puesto,
+                                      style: TextStyle(
+                                        color: Theme.of(context)
+                                            .textTheme
+                                            .bodySmall
+                                            ?.color,
+                                      ),
+                                    ),
+                                  if (_foundEmpleado!.departamento.isNotEmpty)
+                                    Text(
+                                      _foundEmpleado!.departamento,
+                                      style: TextStyle(
+                                        color: Theme.of(context)
+                                            .textTheme
+                                            .bodySmall
+                                            ?.color,
+                                      ),
+                                    ),
+                                ],
                               ),
                             ),
-                          ),
-                        ],
+                            if (_glpiUserId != null)
+                              const Icon(Icons.check_circle,
+                                  color: AppColors.success, size: 20),
+                          ],
+                        ),
                       ),
-                    )
-                  else ...[
-                    Container(
-                      padding: const EdgeInsets.all(20),
-                      decoration: BoxDecoration(
-                        color: Theme.of(context).cardColor,
-                        borderRadius: BorderRadius.circular(24),
+                    ] else if (_hasSearchedEmpleado && !_searchingEmpleado) ...[
+                      const SizedBox(height: 12),
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: AppColors.error.withValues(alpha: 0.08),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: const Row(
+                          children: [
+                            Icon(Icons.error_outline,
+                                color: AppColors.error, size: 20),
+                            SizedBox(width: 12),
+                            Expanded(
+                              child: Text(
+                                'Empleado no encontrado',
+                                style: TextStyle(color: AppColors.error),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                      child: Column(
-                        children: [
-                          Autocomplete<GlpiUserRecord>(
-                            displayStringForOption: (option) =>
-                                '${option.displayName} (${option.employeeNumber.isNotEmpty ? option.employeeNumber : option.login})',
-                            optionsBuilder:
-                                (TextEditingValue textEditingValue) {
-                                  if (textEditingValue.text.isEmpty) {
-                                    return const Iterable<
-                                      GlpiUserRecord
-                                    >.empty();
-                                  }
-                                  final query = textEditingValue.text
-                                      .toLowerCase();
-                                  return _users.where((user) {
-                                    return user.displayName
-                                            .toLowerCase()
-                                            .contains(query) ||
-                                        user.employeeNumber
-                                            .toLowerCase()
-                                            .contains(query) ||
-                                        user.login.toLowerCase().contains(
-                                          query,
-                                        );
-                                  });
-                                },
-                            onSelected: (GlpiUserRecord selection) {
-                              setState(() {
-                                _selectedUserId = selection.id;
-                                _locationController.text = selection.location;
-                                _departmentController.text =
-                                    selection.department;
-                                _positionController.text = selection.title;
-                                _siteController.text = selection.location;
-                                _companyController.text = selection.company;
-                              });
-                            },
-                            fieldViewBuilder:
-                                (
-                                  context,
-                                  controller,
-                                  focusNode,
-                                  onFieldSubmitted,
-                                ) {
-                                  return CustomTextField(
-                                    label: 'Usuario receptor',
-                                    hint: 'Buscar por nombre o num. empleado',
-                                    controller: controller,
-                                    focusNode: focusNode,
-                                    prefixIcon: Icons.person_outline,
-                                    onChanged: (value) {
-                                      if (value.isEmpty) {
-                                        setState(() => _selectedUserId = null);
-                                      }
-                                    },
-                                  );
-                                },
-                          ),
-                          const SizedBox(height: 16),
+                    ],
+                    const SizedBox(height: 16),
                           LayoutBuilder(
                             builder: (context, constraints) {
                               final stackFields = constraints.maxWidth < 540;

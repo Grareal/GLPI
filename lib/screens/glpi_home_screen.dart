@@ -8,6 +8,7 @@ import '../services/glpi_auth_service.dart';
 import '../services/glpi_inventory_repository.dart';
 import '../services/glpi_tickets_repository.dart';
 import '../services/glpi_users_repository.dart';
+import '../services/legacy_api_service.dart';
 import '../themes/app_colors.dart';
 import '../widgets/index.dart';
 
@@ -28,6 +29,7 @@ class _GlpiHomeScreenState extends State<GlpiHomeScreen> {
   @override
   void initState() {
     super.initState();
+    LegacyApiService.instance.loadConfig();
     _loadDashboard();
   }
 
@@ -377,6 +379,14 @@ class _GlpiHomeScreenState extends State<GlpiHomeScreen> {
                             backgroundColor: const Color(0xFF1D3557),
                             onTap: () => _navigateTo(AppRoutes.appSettings),
                           ),
+                          AnimatedMenuItem(
+                            title: 'Legacy ICS',
+                            subtitle: 'Datos historicos',
+                            icon: Icons.cloud_outlined,
+                            iconColor: Colors.white,
+                            backgroundColor: const Color(0xFF6B4C3B),
+                            onTap: () => _navigateTo(AppRoutes.legacyHome),
+                          ),
                         ],
                       ),
                     ],
@@ -454,6 +464,11 @@ class _GlpiHomeScreenState extends State<GlpiHomeScreen> {
                 icon: Icons.settings,
                 title: 'Configuracion',
                 onTap: () => _navigateTo(AppRoutes.appSettings),
+              ),
+              _DrawerItem(
+                icon: Icons.cloud_outlined,
+                title: 'Legacy ICS',
+                onTap: () => _navigateTo(AppRoutes.legacyHome),
               ),
               const Divider(color: Colors.white24, height: 20),
               _DrawerItem(

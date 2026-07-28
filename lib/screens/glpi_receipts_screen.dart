@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
@@ -20,10 +21,12 @@ class GlpiReceiptsScreen extends StatefulWidget {
 
 class _GlpiReceiptsScreenState extends State<GlpiReceiptsScreen> {
   final _searchController = TextEditingController();
+  Timer? _searchDebounce;
 
-  bool _loading = true;
+  bool _loading = false;
   String? _error;
   List<ResguardoRecord> _resguardos = const [];
+  bool _hasSearched = false;
 
   bool get _canManage {
     final session = GlpiApiService.instance.session.value;
@@ -33,13 +36,28 @@ class _GlpiReceiptsScreenState extends State<GlpiReceiptsScreen> {
   @override
   void initState() {
     super.initState();
-    _loadResguardos();
+    _searchController.addListener(_onSearchListener);
   }
 
   @override
   void dispose() {
+    _searchController.removeListener(_onSearchListener);
+    _searchDebounce?.cancel();
     _searchController.dispose();
     super.dispose();
+  }
+
+  void _onSearchListener() {
+    if (_hasSearched) {
+      setState(() {});
+      return;
+    }
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 400), () {
+      if (!_hasSearched && _searchController.text.trim().isNotEmpty) {
+        _loadResguardos();
+      }
+    });
   }
 
   Future<void> _loadResguardos() async {
@@ -49,17 +67,21 @@ class _GlpiReceiptsScreenState extends State<GlpiReceiptsScreen> {
     });
 
     try {
-      final records = await GlpiTicketsRepository.instance.fetchResguardos();
+      final records = await GlpiTicketsRepository.instance.fetchResguardos(
+        forceRefresh: true,
+      );
       if (!mounted) return;
       setState(() {
         _resguardos = records;
         _loading = false;
+        _hasSearched = true;
       });
     } catch (error) {
       if (!mounted) return;
       setState(() {
         _error = error.toString();
         _loading = false;
+        _hasSearched = true;
       });
     }
   }
@@ -454,6 +476,12 @@ class _GlpiReceiptsScreenState extends State<GlpiReceiptsScreen> {
     );
     if (value == null || value.trim().isEmpty || !mounted) return;
     final code = value.trim();
+
+    if (!_hasSearched) {
+      await _loadResguardos();
+    }
+
+    if (!mounted) return;
     final match = _resguardos
         .where((record) => record.code.toLowerCase() == code.toLowerCase())
         .cast<ResguardoRecord?>()
@@ -559,32 +587,33 @@ class _GlpiReceiptsScreenState extends State<GlpiReceiptsScreen> {
                     'Consulta y busca resguardos por codigo, nombre del usuario o activos vinculados.',
                 icon: Icons.assignment_ind_outlined,
               ),
-              const SizedBox(height: 16),
-              Wrap(
-                spacing: 10,
-                runSpacing: 10,
-                children: [
-                  AppHeaderBadge(
-                    icon: Icons.assignment_outlined,
-                    label: '${_resguardos.length} resguardos',
-                  ),
-                  AppHeaderBadge(
-                    icon: Icons.warning_amber_outlined,
-                    label:
-                        '${_resguardos.where((item) => item.isOverdue).length} vencidos',
-                  ),
-                  AppHeaderBadge(
-                    icon: Icons.event_available_outlined,
-                    label:
-                        '${_resguardos.where((item) => item.isDueSoon).length} por vencer',
-                  ),
-                  AppHeaderBadge(
-                    icon: Icons.domain_outlined,
-                    label: session?.activeEntityName ?? 'Sin entidad',
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
+              if (_hasSearched) ...[
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: [
+                    AppHeaderBadge(
+                      icon: Icons.assignment_outlined,
+                      label: '${_resguardos.length} resguardos',
+                    ),
+                    AppHeaderBadge(
+                      icon: Icons.warning_amber_outlined,
+                      label:
+                          '${_resguardos.where((item) => item.isOverdue).length} vencidos',
+                    ),
+                    AppHeaderBadge(
+                      icon: Icons.event_available_outlined,
+                      label:
+                          '${_resguardos.where((item) => item.isDueSoon).length} por vencer',
+                    ),
+                    AppHeaderBadge(
+                      icon: Icons.domain_outlined,
+                      label: session?.activeEntityName ?? 'Sin entidad',
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+              ],
               _ResguardoNotice(canManage: _canManage),
               const SizedBox(height: 16),
               CustomTextField(
@@ -595,7 +624,6 @@ class _GlpiReceiptsScreenState extends State<GlpiReceiptsScreen> {
                 prefixIcon: Icons.search,
                 suffixIcon: Icons.qr_code_scanner,
                 onSuffixIconPressed: _scanReceiptQr,
-                onChanged: (_) => setState(() {}),
               ),
               const SizedBox(height: 16),
               if (_loading)
@@ -611,6 +639,13 @@ class _GlpiReceiptsScreenState extends State<GlpiReceiptsScreen> {
                   color: AppColors.error,
                   title: 'No fue posible cargar resguardos',
                   message: _error!,
+                )
+              else if (!_hasSearched)
+                const _ReceiptEmptyState(
+                  icon: Icons.search_outlined,
+                  color: AppColors.primaryBlue,
+                  title: 'Busca resguardos',
+                  message: 'Escribe un codigo o nombre de usuario para buscar resguardos.',
                 )
               else if (filtered.isEmpty)
                 const _ReceiptEmptyState(

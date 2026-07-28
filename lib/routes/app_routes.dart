@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../models/glpi_models.dart';
+import '../models/legacy_models.dart';
 import '../screens/glpi_history_screen.dart';
 import '../screens/glpi_home_screen.dart';
 import '../screens/glpi_inventory_screen.dart';
@@ -10,6 +11,12 @@ import '../screens/glpi_receipts_screen.dart';
 import '../screens/glpi_settings_screen.dart';
 import '../screens/glpi_users_screen.dart';
 import '../screens/glpi_receipt_detail_screen.dart';
+import '../screens/legacy_articulo_detail_screen.dart';
+import '../screens/legacy_employee_screen.dart';
+import '../screens/legacy_facturas_screen.dart';
+import '../screens/legacy_home_screen.dart';
+import '../screens/legacy_inventory_screen.dart';
+import '../screens/legacy_resguardos_screen.dart';
 import '../screens/splash_screen.dart';
 
 class AppRoutes {
@@ -24,6 +31,13 @@ class AppRoutes {
   static const String history = '/history';
   static const String appSettings = '/settings';
   static const String receiptDetail = '/receipt_detail';
+
+  static const String legacyHome = '/legacy';
+  static const String legacyInventory = '/legacy/inventory';
+  static const String legacyResguardos = '/legacy/resguardos';
+  static const String legacyEmployee = '/legacy/employee';
+  static const String legacyFacturas = '/legacy/facturas';
+  static const String legacyArticuloDetail = '/legacy/articulo';
 
   static Route<dynamic> generateRoute(RouteSettings routeSettings) {
     switch (routeSettings.name) {
@@ -51,6 +65,21 @@ class AppRoutes {
         final record = routeSettings.arguments as ResguardoRecord;
         return MaterialPageRoute(
           builder: (_) => GlpiReceiptDetailScreen(record: record),
+        );
+      case legacyHome:
+        return MaterialPageRoute(builder: (_) => const LegacyHomeScreen());
+      case legacyInventory:
+        return MaterialPageRoute(builder: (_) => const LegacyInventoryScreen());
+      case legacyResguardos:
+        return MaterialPageRoute(builder: (_) => const LegacyResguardosScreen());
+      case legacyEmployee:
+        return MaterialPageRoute(builder: (_) => const LegacyEmployeeScreen());
+      case legacyFacturas:
+        return MaterialPageRoute(builder: (_) => const LegacyFacturasScreen());
+      case legacyArticuloDetail:
+        final articulo = routeSettings.arguments as LegacyArticulo;
+        return MaterialPageRoute(
+          builder: (_) => LegacyArticuloDetailScreen(articulo: articulo),
         );
       default:
         return MaterialPageRoute(

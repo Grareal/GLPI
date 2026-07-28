@@ -17,18 +17,18 @@ class GlpiTicketsRepository {
   List<ResguardoRecord> _memoryCache = [];
   bool _cacheLoaded = false;
 
-  Future<List<TicketRecord>> fetchTickets() async {
+  Future<List<TicketRecord>> fetchTickets({int limit = 500}) async {
     final items = await GlpiApiService.instance.listItems(
       'Ticket',
       start: 0,
-      end: 150,
+      end: limit,
       expandDropdowns: false,
     );
     return items.map(TicketRecord.fromMap).toList()
       ..sort((a, b) => b.id.compareTo(a.id));
   }
 
-  Future<List<ResguardoRecord>> fetchResguardos({bool forceRefresh = false}) async {
+  Future<List<ResguardoRecord>> fetchResguardos({bool forceRefresh = false, int limit = 500}) async {
     if (!forceRefresh && _cacheLoaded && _memoryCache.isNotEmpty) {
       unawaited(_refreshInBackground());
       return _memoryCache;
@@ -44,7 +44,7 @@ class GlpiTicketsRepository {
       }
     }
 
-    return _refreshResguardosNow();
+    return _refreshResguardosNow(limit: limit);
   }
 
   Future<void> _refreshInBackground() async {
@@ -57,9 +57,9 @@ class GlpiTicketsRepository {
     } catch (_) {}
   }
 
-  Future<List<ResguardoRecord>> _refreshResguardosNow() async {
+  Future<List<ResguardoRecord>> _refreshResguardosNow({int limit = 500}) async {
     try {
-      final results = await _fetchAndBuildResguardos();
+      final results = await _fetchAndBuildResguardos(limit: limit);
       _memoryCache = results;
       _cacheLoaded = true;
       await _saveReceiptCacheToDb(results);
@@ -76,8 +76,8 @@ class GlpiTicketsRepository {
     }
   }
 
-  Future<List<ResguardoRecord>> _fetchAndBuildResguardos() async {
-    final tickets = await fetchTickets();
+  Future<List<ResguardoRecord>> _fetchAndBuildResguardos({int limit = 500}) async {
+    final tickets = await fetchTickets(limit: limit);
     final candidates = tickets
         .where(
           (ticket) =>
