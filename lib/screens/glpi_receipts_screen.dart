@@ -641,11 +641,13 @@ class _GlpiReceiptsScreenState extends State<GlpiReceiptsScreen> {
                   message: _error!,
                 )
               else if (!_hasSearched)
-                const _ReceiptEmptyState(
+                _ReceiptEmptyState(
                   icon: Icons.search_outlined,
                   color: AppColors.primaryBlue,
                   title: 'Busca resguardos',
-                  message: 'Escribe un codigo o nombre de usuario para buscar resguardos.',
+                  message: !_canManage
+                      ? 'Usa el buscador o presiona el icono de refrescar para cargar resguardos.'
+                      : 'Usa el buscador, presiona el icono de refrescar o crea un resguardo nuevo.',
                 )
               else if (filtered.isEmpty)
                 const _ReceiptEmptyState(

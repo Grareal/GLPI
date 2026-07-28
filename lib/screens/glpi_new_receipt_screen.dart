@@ -52,6 +52,7 @@ class _GlpiNewReceiptScreenState extends State<GlpiNewReceiptScreen> {
 
   // Legacy employee lookup state
   List<LegacyEmpresa> _empresas = [];
+  TextEditingController? _empresaController;
   String? _selectedEmpresaClave;
   String? _selectedEmpresaNombre;
   LegacyEmpleado? _foundEmpleado;
@@ -124,12 +125,33 @@ class _GlpiNewReceiptScreenState extends State<GlpiNewReceiptScreen> {
   }
 
   Future<void> _searchEmpleado() async {
-    final empresa = _selectedEmpresaClave;
+    var empresa = _selectedEmpresaClave;
     final clave = _employeeClaveController.text.trim();
+
+    if (empresa == null || empresa.isEmpty) {
+      final typed = _empresaController?.text.trim() ?? '';
+      if (typed.isNotEmpty && _empresas.isNotEmpty) {
+        final match = _empresas.cast<LegacyEmpresa?>().firstWhere(
+          (e) =>
+              e!.claveEmpresa == typed ||
+              e.nombre.toLowerCase().contains(typed.toLowerCase()) ||
+              e.empresaPlaza.toLowerCase().contains(typed.toLowerCase()),
+          orElse: () => null,
+        );
+        if (match != null) {
+          empresa = match.claveEmpresa;
+          _selectedEmpresaClave = match.claveEmpresa;
+          _selectedEmpresaNombre = match.empresaPlaza.isNotEmpty
+              ? match.empresaPlaza
+              : match.nombre;
+        }
+      }
+    }
+
     if (empresa == null || empresa.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Selecciona una empresa primero.'),
+          content: Text('Selecciona o escribe una empresa valida.'),
           backgroundColor: AppColors.error,
         ),
       );
@@ -646,6 +668,7 @@ class _GlpiNewReceiptScreenState extends State<GlpiNewReceiptScreen> {
                         });
                       },
                       fieldViewBuilder: (context, controller, focusNode, onFieldSubmitted) {
+                        _empresaController = controller;
                         return CustomTextField(
                           label: 'Empresa',
                           hint: 'Buscar empresa',
