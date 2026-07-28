@@ -176,15 +176,24 @@ class _GlpiNewReceiptScreenState extends State<GlpiNewReceiptScreen> {
     });
 
     try {
-      final empleado =
+      LegacyEmpleado? empleado =
           await LegacyApiService.instance.getEmpleado(empresa, clave);
+      if (!mounted) return;
+
+      // Try with/without leading zeros
+      if (empleado == null && clave.length > 1) {
+        final altClave = clave.startsWith('0') ? clave.substring(1) : '0$clave';
+        empleado =
+            await LegacyApiService.instance.getEmpleado(empresa, altClave);
+      }
+
       if (!mounted) return;
 
       if (empleado == null) {
         setState(() => _searchingEmpleado = false);
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Empleado no encontrado. Verifica la clave.'),
+            content: Text('Empleado no encontrado. Verifica la clave o empresa.'),
             backgroundColor: AppColors.error,
           ),
         );

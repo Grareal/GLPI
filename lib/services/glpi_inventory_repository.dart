@@ -180,16 +180,17 @@ class GlpiInventoryRepository {
     int? locationId,
     int? statusId,
   }) {
-    return GlpiApiService.instance.createItem('Computer', {
+    final body = <String, dynamic>{
       'name': name.trim(),
       'serial': serial.trim(),
       'otherserial': inventoryNumber.trim(),
       'comment': comment.trim(),
-      'manufacturers_id': manufacturerId,
-      'computermodels_id': modelId,
-      'locations_id': locationId,
-      'states_id': statusId,
-    });
+    };
+    if (manufacturerId != null) body['manufacturers_id'] = manufacturerId;
+    if (modelId != null) body['computermodels_id'] = modelId;
+    if (locationId != null) body['locations_id'] = locationId;
+    if (statusId != null) body['states_id'] = statusId;
+    return GlpiApiService.instance.createItem('Computer', body);
   }
 
   Future<void> updateAsset(
@@ -203,16 +204,17 @@ class GlpiInventoryRepository {
     int? locationId,
     int? statusId,
   }) {
-    return GlpiApiService.instance.updateItem('Computer', id, {
+    final body = <String, dynamic>{
       'name': name.trim(),
       'serial': serial.trim(),
       'otherserial': inventoryNumber.trim(),
       'comment': comment.trim(),
-      'manufacturers_id': manufacturerId,
-      'computermodels_id': modelId,
-      'locations_id': locationId,
-      'states_id': statusId,
-    });
+    };
+    if (manufacturerId != null) body['manufacturers_id'] = manufacturerId;
+    if (modelId != null) body['computermodels_id'] = modelId;
+    if (locationId != null) body['locations_id'] = locationId;
+    if (statusId != null) body['states_id'] = statusId;
+    return GlpiApiService.instance.updateItem('Computer', id, body);
   }
 
   Future<void> deleteAsset(int id) {
