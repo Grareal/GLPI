@@ -303,8 +303,12 @@ class GlpiApiService {
     int start = 0,
     int end = 199,
     Map<String, dynamic>? params,
+    bool expandDropdowns = true,
   }) async {
-    String queryParams = 'range=$start-$end&expand_dropdowns=true';
+    String queryParams = 'range=$start-$end';
+    if (expandDropdowns) {
+      queryParams += '&expand_dropdowns=true';
+    }
     if (params != null) {
       params.forEach((key, value) {
         queryParams += '&$key=$value';
@@ -332,6 +336,40 @@ class GlpiApiService {
           .whereType<Map>()
           .map((item) => Map<String, dynamic>.from(item))
           .toList();
+    }
+    return const [];
+  }
+
+  /// Usa el endpoint /search/ que es 3-10x más rápido que listItems.
+  /// Las claves numéricas del search se convierten a nombres de campo estándar.
+  Future<List<Map<String, dynamic>>> listItemsViaSearch(
+    String itemType, {
+    int start = 0,
+    int end = 199,
+  }) async {
+    final response = await _performRequest(
+      method: 'GET',
+      url: '$_sessionApiUrl/search/$itemType/?range=$start-$end',
+    );
+
+    if (response is Map<String, dynamic> && response['data'] is List) {
+      return (response['data'] as List).whereType<Map>().map((item) {
+        final map = Map<String, dynamic>.from(item);
+        return {
+          'id': map['2'],
+          'name': map['1']?.toString() ?? '',
+          'serial': map['4']?.toString() ?? '',
+          'otherserial': map['5']?.toString() ?? '',
+          'locations_id': map['7'],
+          'states_id': map['9'],
+          'users_id': map['14'],
+          'users_id_dropdown': map['141']?.toString() ?? '',
+          'locations_id_dropdown': map['71']?.toString() ?? '',
+          'states_id_dropdown': map['91']?.toString() ?? '',
+          '_appItemType': itemType,
+          '_rawSearch': map,
+        };
+      }).toList();
     }
     return const [];
   }
@@ -711,10 +749,23 @@ class GlpiApiService {
 
     if (authorizationHeader != null) {
       headers['Authorization'] = authorizationHeader;
-    } else if (currentSession != null) {
+    } else if (currentSession != null && currentSession.sessionToken.isNotEmpty) {
       headers['Session-Token'] = currentSession.sessionToken;
     } else if (!allowWithoutSession) {
-      throw const GlpiApiException('No existe una sesion activa en GLPI.');
+      // Intentar reconectar automáticamente
+      if (config.value.userToken.isNotEmpty) {
+        try {
+          await connectWithServiceToken(persistConfig: true);
+          final newSession = session.value;
+          if (newSession != null && newSession.sessionToken.isNotEmpty) {
+            headers['Session-Token'] = newSession.sessionToken;
+          }
+        } catch (_) {
+          throw const GlpiApiException('No existe una sesion activa en GLPI.');
+        }
+      } else {
+        throw const GlpiApiException('No existe una sesion activa en GLPI.');
+      }
     }
 
     final encodedBody = body == null ? null : jsonEncode(body);
@@ -725,22 +776,22 @@ class GlpiApiService {
         case 'GET':
           response = await _client
               .get(uri, headers: headers)
-              .timeout(const Duration(seconds: 20));
+              .timeout(const Duration(seconds: 30));
           break;
         case 'POST':
           response = await _client
               .post(uri, headers: headers, body: encodedBody)
-              .timeout(const Duration(seconds: 20));
+              .timeout(const Duration(seconds: 30));
           break;
         case 'PUT':
           response = await _client
               .put(uri, headers: headers, body: encodedBody)
-              .timeout(const Duration(seconds: 20));
+              .timeout(const Duration(seconds: 30));
           break;
         case 'DELETE':
           response = await _client
               .delete(uri, headers: headers, body: encodedBody)
-              .timeout(const Duration(seconds: 20));
+              .timeout(const Duration(seconds: 30));
           break;
         default:
           throw GlpiApiException('Metodo HTTP no soportado: $method');
@@ -751,6 +802,17 @@ class GlpiApiService {
           return <String, dynamic>{};
         }
         return _decodeResponse(response.body);
+      }
+
+      // Sesión expirada — intentar reconectar
+      if (response.statusCode == 401 && allowWithoutSession == false) {
+        print('--- SESION EXPIRADA, intentando reconectar ---');
+        try {
+          final stored = config.value;
+          if (stored.userToken.isNotEmpty) {
+            await connectWithServiceToken(nextConfig: stored, persistConfig: true);
+          }
+        } catch (_) {}
       }
 
       // Log detallado para desarrollo/soporte

@@ -4,7 +4,8 @@ import '../models/glpi_models.dart';
 import '../routes/app_routes.dart';
 import '../services/glpi_api_service.dart';
 import '../services/glpi_auth_service.dart';
-import '../services/performance_service.dart';
+import '../services/office_smtp_config.dart';
+import '../services/receipt_email_service.dart';
 import '../services/theme_service.dart';
 import '../services/glpi_offline_repository.dart';
 import '../themes/app_colors.dart';
@@ -22,11 +23,22 @@ class _GlpiSettingsScreenState extends State<GlpiSettingsScreen> {
   late final TextEditingController _userTokenController;
   late final TextEditingController _appTokenController;
   late final TextEditingController _aliasController;
+  late final TextEditingController _smtpHostController;
+  late final TextEditingController _smtpPortController;
+  late final TextEditingController _smtpUserController;
+  late final TextEditingController _smtpPasswordController;
+  late final TextEditingController _smtpSenderController;
+  late final TextEditingController _smtpTestController;
 
   bool _saving = false;
+  bool _savingSmtp = false;
+  bool _testingSmtp = false;
   bool _loadingEntities = false;
   bool _hideUserToken = true;
   bool _hideAppToken = true;
+  bool _hideSmtpPassword = true;
+  bool _smtpStartTls = true;
+  bool _smtpIgnoreBadCertificate = false;
   List<Map<String, dynamic>> _entities = const [];
   int? _selectedEntityId;
 
@@ -38,10 +50,17 @@ class _GlpiSettingsScreenState extends State<GlpiSettingsScreen> {
     _userTokenController = TextEditingController(text: config.userToken);
     _appTokenController = TextEditingController(text: config.appToken);
     _aliasController = TextEditingController(text: config.alias);
+    _smtpHostController = TextEditingController();
+    _smtpPortController = TextEditingController();
+    _smtpUserController = TextEditingController();
+    _smtpPasswordController = TextEditingController();
+    _smtpSenderController = TextEditingController();
+    _smtpTestController = TextEditingController();
     _selectedEntityId =
         GlpiApiService.instance.session.value?.activeEntityId ??
         config.entityId;
     _loadEntities();
+    _loadSmtpConfig();
   }
 
   @override
@@ -50,7 +69,91 @@ class _GlpiSettingsScreenState extends State<GlpiSettingsScreen> {
     _userTokenController.dispose();
     _appTokenController.dispose();
     _aliasController.dispose();
+    _smtpHostController.dispose();
+    _smtpPortController.dispose();
+    _smtpUserController.dispose();
+    _smtpPasswordController.dispose();
+    _smtpSenderController.dispose();
+    _smtpTestController.dispose();
     super.dispose();
+  }
+
+  Future<void> _loadSmtpConfig() async {
+    final config = await OfficeSmtpConfig.load();
+    if (!mounted) return;
+    setState(() {
+      _smtpHostController.text = config.host;
+      _smtpPortController.text = config.port.toString();
+      _smtpUserController.text = config.username;
+      _smtpPasswordController.text = config.password;
+      _smtpSenderController.text = config.senderName;
+      _smtpStartTls = config.useStartTls;
+      _smtpIgnoreBadCertificate = config.ignoreBadCertificate;
+    });
+  }
+
+  OfficeSmtpConfig _buildSmtpConfig() {
+    return OfficeSmtpConfig(
+      host: _smtpHostController.text.trim().isEmpty
+          ? 'smtp.gmail.com'
+          : _smtpHostController.text.trim(),
+      port: int.tryParse(_smtpPortController.text.trim()) ?? 587,
+      username: _smtpUserController.text.trim(),
+      password: _smtpPasswordController.text,
+      senderName: _smtpSenderController.text.trim().isEmpty
+          ? 'Resguardos TI'
+          : _smtpSenderController.text.trim(),
+      useStartTls: _smtpStartTls,
+      ignoreBadCertificate: _smtpIgnoreBadCertificate,
+    );
+  }
+
+  Future<void> _saveSmtpConfig() async {
+    setState(() => _savingSmtp = true);
+    try {
+      await _buildSmtpConfig().save();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Configuracion SMTP guardada.'),
+          backgroundColor: AppColors.success,
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('$error'), backgroundColor: AppColors.error),
+      );
+    } finally {
+      if (mounted) setState(() => _savingSmtp = false);
+    }
+  }
+
+  Future<void> _testSmtpConfig() async {
+    setState(() => _testingSmtp = true);
+    try {
+      final config = _buildSmtpConfig();
+      await config.save();
+      await ReceiptEmailService(smtpConfig: config).sendTestEmail(
+        _smtpTestController.text.trim().isEmpty
+            ? config.username
+            : _smtpTestController.text.trim(),
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Correo de prueba enviado.'),
+          backgroundColor: AppColors.success,
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('$error'), backgroundColor: AppColors.error),
+      );
+    } finally {
+      if (mounted) setState(() => _testingSmtp = false);
+    }
   }
 
   Future<void> _loadEntities() async {
@@ -259,37 +362,38 @@ class _GlpiSettingsScreenState extends State<GlpiSettingsScreen> {
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
-                    Expanded(
-                      child: DropdownButtonFormField<int>(
-                        isExpanded: true,
+                          Expanded(
+                            child: DropdownButtonFormField<int>(
+                              isExpanded: true,
                         value: _selectedEntityId,
-                        decoration: const InputDecoration(
-                          labelText: 'Cambiar entidad activa',
-                          prefixIcon: Icon(Icons.account_tree_outlined),
-                          helperText: 'Selecciona la entidad para trabajar.',
-                        ),
-                        items: _entities
-                            .map(
-                              (entity) => DropdownMenuItem<int>(
-                                value: int.tryParse(
-                                  entity['id'].toString(),
-                                ),
-                                child: Text(
-                                  (entity['completename'] ??
-                                          entity['name'])
-                                      ?.toString() ??
-                                      'Entidad',
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(fontSize: 13),
-                                ),
+                              decoration: const InputDecoration(
+                                labelText: 'Cambiar entidad activa',
+                                prefixIcon: Icon(Icons.account_tree_outlined),
+                                helperText:
+                                    'Selecciona la entidad para trabajar.',
                               ),
-                            )
-                            .toList(),
-                        onChanged: (value) {
-                          setState(() => _selectedEntityId = value);
-                        },
-                      ),
-                    ),
+                              items: _entities
+                                  .map(
+                                    (entity) => DropdownMenuItem<int>(
+                                      value: int.tryParse(
+                                        entity['id'].toString(),
+                                      ),
+                                      child: Text(
+                                        (entity['completename'] ??
+                                                    entity['name'])
+                                                ?.toString() ??
+                                            'Entidad',
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(fontSize: 13),
+                                      ),
+                                    ),
+                                  )
+                                  .toList(),
+                              onChanged: (value) {
+                                setState(() => _selectedEntityId = value);
+                              },
+                            ),
+                          ),
                           const SizedBox(width: 8),
                           IconButton(
                             onPressed: _loadEntities,
@@ -309,100 +413,203 @@ class _GlpiSettingsScreenState extends State<GlpiSettingsScreen> {
                   ValueListenableBuilder<ThemeMode>(
                     valueListenable: ThemeService.instance.themeMode,
                     builder: (context, mode, _) {
-                      return SwitchListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: const Text('Modo oscuro'),
-                        subtitle: const Text(
-                          'Guardar preferencia visual de la app',
-                        ),
-                        value: mode == ThemeMode.dark,
-                        onChanged: (value) {
-                          ThemeService.instance.toggleDarkMode(value);
-                        },
-                      );
-                    },
-                  ),
-                  ValueListenableBuilder<bool>(
-                    valueListenable:
-                        PerformanceService.instance.highRefreshEnabled,
-                    builder: (context, enabled, _) {
-                      return SwitchListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: const Text('Modo 120 FPS'),
-                        subtitle: const Text(
-                          'Solicita una actualizacion mas fluida cuando el dispositivo o navegador soportan alta frecuencia.',
-                        ),
-                        value: enabled,
-                        onChanged: (value) {
-                          PerformanceService.instance.setHighRefreshEnabled(
-                            value,
-                          );
-                        },
-                      );
-                    },
-                  ),
-                  ValueListenableBuilder<bool>(
-                    valueListenable: PerformanceService.instance.showFpsOverlay,
-                    builder: (context, enabled, _) {
-                      return SwitchListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: const Text('Visualizador de FPS'),
-                        subtitle: ValueListenableBuilder<double>(
-                          valueListenable:
-                              PerformanceService.instance.currentFps,
-                          builder: (context, fps, _) {
-                            return Text(
-                              'Muestra el rendimiento en tiempo real. Actual: ${fps.toStringAsFixed(0)} FPS.',
-                            );
+                      return Material(
+                        color: Colors.transparent,
+                        child: SwitchListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: const Text('Modo oscuro'),
+                          subtitle: const Text(
+                            'Guardar preferencia visual de la app',
+                          ),
+                          value: mode == ThemeMode.dark,
+                          onChanged: (value) {
+                            ThemeService.instance.toggleDarkMode(value);
                           },
                         ),
-                        value: enabled,
-                        onChanged: (value) {
-                          PerformanceService.instance.setShowFpsOverlay(value);
-                        },
                       );
                     },
                   ),
+                  
                   ValueListenableBuilder<bool>(
-                    valueListenable: GlpiOfflineRepository.instance.isOfflineMode,
+                    valueListenable:
+                        GlpiOfflineRepository.instance.isOfflineMode,
                     builder: (context, enabled, _) {
-                      return SwitchListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: const Text('Modo Trabajo Offline'),
-                        subtitle: const Text(
-                          'Permite realizar resguardos sin internet y sincronizar despues.',
+                      return Material(
+                        color: Colors.transparent,
+                        child: SwitchListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: const Text('Modo Trabajo Offline'),
+                          subtitle: const Text(
+                            'Permite realizar resguardos sin internet y sincronizar despues.',
+                          ),
+                          value: enabled,
+                          onChanged: (value) async {
+                            await GlpiOfflineRepository.instance
+                                .toggleOfflineMode(value);
+                            if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    value
+                                        ? 'Modo Offline activado. Los cambios se guardaran localmente.'
+                                        : 'Modo Online activado. Recuerda sincronizar tus pendientes.',
+                                  ),
+                                  backgroundColor: value
+                                      ? AppColors.primaryBlue
+                                      : AppColors.success,
+                                ),
+                              );
+                            }
+                          },
                         ),
-                        value: enabled,
-                        onChanged: (value) async {
-                          await GlpiOfflineRepository.instance.toggleOfflineMode(value);
-                          if (mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(value 
-                                  ? 'Modo Offline activado. Los cambios se guardaran localmente.' 
-                                  : 'Modo Online activado. Recuerda sincronizar tus pendientes.'),
-                                backgroundColor: value ? AppColors.primaryBlue : AppColors.success,
-                              ),
-                            );
-                          }
-                        },
                       );
                     },
                   ),
                   ValueListenableBuilder<List<OfflineAction>>(
-                    valueListenable: GlpiOfflineRepository.instance.pendingActions,
+                    valueListenable:
+                        GlpiOfflineRepository.instance.pendingActions,
                     builder: (context, actions, _) {
                       if (actions.isEmpty) return const SizedBox.shrink();
                       return Padding(
                         padding: const EdgeInsets.only(top: 8, bottom: 8),
                         child: CustomButton(
                           label: 'Sincronizar ${actions.length} pendientes',
-                          onPressed: () => GlpiOfflineRepository.instance.syncPendingActions(context),
+                          onPressed: () => GlpiOfflineRepository.instance
+                              .syncPendingActions(context),
                           icon: Icons.cloud_upload_outlined,
                           backgroundColor: Colors.orange,
                         ),
                       );
                     },
+                  ),
+                  const SizedBox(height: 20),
+                  const Divider(),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.alternate_email_outlined,
+                        color: AppColors.primaryBlue,
+                      ),
+                      const SizedBox(width: 8),
+                      const Expanded(
+                        child: Text(
+                          'Correo SMTP',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  CustomTextField(
+                    label: 'Servidor SMTP',
+                    hint: 'smtp.gmail.com',
+                    controller: _smtpHostController,
+                    prefixIcon: Icons.dns_outlined,
+                  ),
+                  const SizedBox(height: 16),
+                  CustomTextField(
+                    label: 'Puerto',
+                    hint: '587',
+                    controller: _smtpPortController,
+                    keyboardType: TextInputType.number,
+                    prefixIcon: Icons.settings_ethernet_outlined,
+                  ),
+                  const SizedBox(height: 16),
+                  CustomTextField(
+                    label: 'Correo remitente',
+                    hint: 'correo@empresa.com',
+                    controller: _smtpUserController,
+                    keyboardType: TextInputType.emailAddress,
+                    prefixIcon: Icons.email_outlined,
+                  ),
+                  const SizedBox(height: 16),
+                  CustomTextField(
+                    label: 'App Password',
+                    hint: 'Contrasena de aplicacion',
+                    controller: _smtpPasswordController,
+                    obscureText: _hideSmtpPassword,
+                    prefixIcon: Icons.password_outlined,
+                    suffixIcon: _hideSmtpPassword
+                        ? Icons.visibility_off_outlined
+                        : Icons.visibility_outlined,
+                    onSuffixIconPressed: () {
+                      setState(() => _hideSmtpPassword = !_hideSmtpPassword);
+                    },
+                  ),
+                  const SizedBox(height: 16),
+                  CustomTextField(
+                    label: 'Nombre remitente',
+                    hint: 'Resguardos TI',
+                    controller: _smtpSenderController,
+                    prefixIcon: Icons.badge_outlined,
+                  ),
+                  Material(
+                    color: Colors.transparent,
+                    child: SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Usar STARTTLS'),
+                      value: _smtpStartTls,
+                      onChanged: (value) =>
+                          setState(() => _smtpStartTls = value),
+                    ),
+                  ),
+                  Material(
+                    color: Colors.transparent,
+                    child: SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Ignorar certificado invalido'),
+                      value: _smtpIgnoreBadCertificate,
+                      onChanged: (value) =>
+                          setState(() => _smtpIgnoreBadCertificate = value),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  CustomTextField(
+                    label: 'Correo para prueba',
+                    hint: 'Si queda vacio se usa el remitente',
+                    controller: _smtpTestController,
+                    keyboardType: TextInputType.emailAddress,
+                    prefixIcon: Icons.mark_email_read_outlined,
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: _savingSmtp ? null : _saveSmtpConfig,
+                          icon: _savingSmtp
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(Icons.save_outlined),
+                          label: const Text('Guardar SMTP'),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: _testingSmtp ? null : _testSmtpConfig,
+                          icon: _testingSmtp
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(Icons.send_outlined),
+                          label: const Text('Probar'),
+                        ),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 10),
                   CustomButton(

@@ -11,7 +11,6 @@ import '../screens/glpi_settings_screen.dart';
 import '../screens/glpi_users_screen.dart';
 import '../screens/glpi_receipt_detail_screen.dart';
 import '../screens/splash_screen.dart';
-import '../screens/survivor_game_screen.dart';
 
 class AppRoutes {
   static const String splash = '/';
@@ -25,7 +24,6 @@ class AppRoutes {
   static const String history = '/history';
   static const String appSettings = '/settings';
   static const String receiptDetail = '/receipt_detail';
-  static const String survivorGame = '/survivor_game';
 
   static Route<dynamic> generateRoute(RouteSettings routeSettings) {
     switch (routeSettings.name) {
@@ -54,8 +52,6 @@ class AppRoutes {
         return MaterialPageRoute(
           builder: (_) => GlpiReceiptDetailScreen(record: record),
         );
-      case survivorGame:
-        return MaterialPageRoute(builder: (_) => const SurvivorGameScreen());
       default:
         return MaterialPageRoute(
           builder: (_) => Scaffold(

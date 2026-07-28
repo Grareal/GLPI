@@ -143,9 +143,31 @@ class GlpiLookupValue {
   final String name;
 }
 
-enum SignatureStatus {
-  pending,
-  signed,
+enum SignatureStatus { pending, signed }
+
+enum ReceiptStatus {
+  active,
+  pendingSignature,
+  signedDocumentUploaded,
+  returned,
+  cancelled,
+}
+
+extension ReceiptStatusLabels on ReceiptStatus {
+  String get label {
+    switch (this) {
+      case ReceiptStatus.active:
+        return 'Activo';
+      case ReceiptStatus.pendingSignature:
+        return 'Firma pendiente';
+      case ReceiptStatus.signedDocumentUploaded:
+        return 'Documento firmado';
+      case ReceiptStatus.returned:
+        return 'Devuelto';
+      case ReceiptStatus.cancelled:
+        return 'Cancelado';
+    }
+  }
 }
 
 class InventoryAsset {
@@ -459,6 +481,7 @@ class ResguardoRecord {
     required this.observations,
     required this.assetLinks,
     required this.signatureStatus,
+    required this.receiptStatus,
   });
 
   final TicketRecord ticket;
@@ -475,6 +498,28 @@ class ResguardoRecord {
   final String observations;
   final List<ResguardoAssetLink> assetLinks;
   final SignatureStatus signatureStatus;
+  final ReceiptStatus receiptStatus;
+
+  DateTime? get returnDateValue => DateTime.tryParse(returnDate);
+
+  bool get isReturned => receiptStatus == ReceiptStatus.returned;
+
+  bool get isOverdue {
+    final date = returnDateValue;
+    if (date == null || isReturned) return false;
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    return date.isBefore(today);
+  }
+
+  bool get isDueSoon {
+    final date = returnDateValue;
+    if (date == null || isReturned || isOverdue) return false;
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    return !date.isBefore(today) &&
+        !date.isAfter(today.add(const Duration(days: 7)));
+  }
 }
 
 class HistoryRecord {
@@ -628,4 +673,23 @@ String _describeTicketScale(Object? value) {
     default:
       return _stringValue(value).isEmpty ? 'N/D' : _stringValue(value);
   }
+}
+
+ReceiptStatus parseReceiptStatus(
+  Object? value,
+  SignatureStatus signatureStatus,
+) {
+  final normalized = _stringValue(value).toLowerCase();
+  if (normalized.contains('devuelto')) return ReceiptStatus.returned;
+  if (normalized.contains('cancel')) return ReceiptStatus.cancelled;
+  if (normalized.contains('documento') || normalized.contains('escaneado')) {
+    return ReceiptStatus.signedDocumentUploaded;
+  }
+  if (normalized.contains('firma pendiente')) {
+    return ReceiptStatus.pendingSignature;
+  }
+  if (signatureStatus == SignatureStatus.pending) {
+    return ReceiptStatus.pendingSignature;
+  }
+  return ReceiptStatus.active;
 }

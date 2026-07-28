@@ -211,18 +211,27 @@ class _GlpiReceiptsScreenState extends State<GlpiReceiptsScreen> {
                         decoration: BoxDecoration(
                           color: AppColors.primaryBlue.withValues(alpha: 0.05),
                           borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: AppColors.primaryBlue.withValues(alpha: 0.1)),
+                          border: Border.all(
+                            color: AppColors.primaryBlue.withValues(alpha: 0.1),
+                          ),
                         ),
                         child: Column(
                           children: [
                             const Row(
                               children: [
-                                Icon(Icons.info_outline, color: AppColors.primaryBlue, size: 20),
+                                Icon(
+                                  Icons.info_outline,
+                                  color: AppColors.primaryBlue,
+                                  size: 20,
+                                ),
                                 SizedBox(width: 8),
                                 Expanded(
                                   child: Text(
                                     'Este resguardo no tiene firma digital. Puedes adjuntar un documento escaneado aquí.',
-                                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                    ),
                                   ),
                                 ),
                               ],
@@ -230,7 +239,9 @@ class _GlpiReceiptsScreenState extends State<GlpiReceiptsScreen> {
                             const SizedBox(height: 12),
                             OutlinedButton.icon(
                               onPressed: () {
-                                Navigator.pop(context); // Cerrar sheet para abrir selector
+                                Navigator.pop(
+                                  context,
+                                ); // Cerrar sheet para abrir selector
                                 _uploadSignatureDocument(record);
                               },
                               icon: const Icon(Icons.upload_file),
@@ -262,6 +273,7 @@ class _GlpiReceiptsScreenState extends State<GlpiReceiptsScreen> {
                                       returnDate: returnDateController.text,
                                       observations: observationsController.text,
                                       signatureStatus: record.signatureStatus,
+                                      receiptStatus: record.receiptStatus,
                                     );
                                 if (!context.mounted) return;
                                 Navigator.pop(context, true);
@@ -350,17 +362,20 @@ class _GlpiReceiptsScreenState extends State<GlpiReceiptsScreen> {
     );
 
     if (result == null || result.files.isEmpty) return;
-    
+
     final file = result.files.first;
-    final bytes = file.bytes ?? (kIsWeb ? null : await File(file.path!).readAsBytes());
+    final bytes =
+        file.bytes ?? (kIsWeb ? null : await File(file.path!).readAsBytes());
 
     if (bytes == null) return;
-    
+
     // Validar tamano (ej: limite 5MB sugerido)
     if (bytes.lengthInBytes > 5 * 1024 * 1024) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('El archivo excede el limite de 5MB. Por favor elige otro.'),
+          content: Text(
+            'El archivo excede el limite de 5MB. Por favor elige otro.',
+          ),
           backgroundColor: AppColors.error,
         ),
       );
@@ -369,11 +384,13 @@ class _GlpiReceiptsScreenState extends State<GlpiReceiptsScreen> {
 
     // Obtener ID del usuario, intentando recuperarlo del modelo robustecido o fallando con gracia
     final userId = record.ticket.requesterId;
-    
+
     if (userId == null || userId == 0) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('No se pudo identificar el ID del usuario en GLPI. El resguardo puede estar huerfano.'),
+          content: Text(
+            'No se pudo identificar el ID del usuario en GLPI. El resguardo puede estar huerfano.',
+          ),
           backgroundColor: AppColors.error,
         ),
       );
@@ -385,8 +402,8 @@ class _GlpiReceiptsScreenState extends State<GlpiReceiptsScreen> {
     try {
       // Subir archivo a GLPI
       await GlpiApiService.instance.uploadDocument(
-        itemType: 'User',
-        itemId: userId,
+        itemType: 'Ticket',
+        itemId: record.ticket.id,
         filename: file.name,
         bytes: bytes,
       );
@@ -405,11 +422,12 @@ class _GlpiReceiptsScreenState extends State<GlpiReceiptsScreen> {
         returnDate: record.returnDate,
         observations: record.observations,
         signatureStatus: SignatureStatus.signed, // Estatus cambia a firmado
+        receiptStatus: ReceiptStatus.signedDocumentUploaded,
       );
 
       if (!mounted) return;
       await _loadResguardos();
-      
+
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Documento firmado adjunto y estatus actualizado.'),
@@ -424,6 +442,78 @@ class _GlpiReceiptsScreenState extends State<GlpiReceiptsScreen> {
           content: Text('Error al subir documento: $e'),
           backgroundColor: AppColors.error,
         ),
+      );
+    }
+  }
+
+  Future<void> _scanReceiptQr() async {
+    final value = await showQrScannerDialog(
+      context,
+      title: 'Escanear resguardo',
+      subtitle: 'Escanea el QR impreso en el PDF del resguardo.',
+    );
+    if (value == null || value.trim().isEmpty || !mounted) return;
+    final code = value.trim();
+    final match = _resguardos
+        .where((record) => record.code.toLowerCase() == code.toLowerCase())
+        .cast<ResguardoRecord?>()
+        .firstWhere((record) => record != null, orElse: () => null);
+    if (match != null) {
+      Navigator.of(
+        context,
+      ).pushNamed(AppRoutes.receiptDetail, arguments: match);
+      return;
+    }
+    setState(() => _searchController.text = code);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('No se abrio directo; se filtro por $code.'),
+        backgroundColor: AppColors.warning,
+      ),
+    );
+  }
+
+  Future<void> _returnResguardo(ResguardoRecord record) async {
+    if (!_canManage || record.isReturned) return;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Registrar devolucion'),
+        content: Text(
+          'Se quitaran ${record.assetLinks.length} activo(s) del usuario ${record.ticket.requester} y el resguardo quedara como devuelto.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancelar'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Registrar devolucion'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true) return;
+
+    setState(() => _loading = true);
+    try {
+      await GlpiTicketsRepository.instance.returnResguardo(record);
+      if (!mounted) return;
+      await _loadResguardos();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Devolucion registrada y activos liberados.'),
+          backgroundColor: AppColors.success,
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _loading = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('$error'), backgroundColor: AppColors.error),
       );
     }
   }
@@ -479,6 +569,16 @@ class _GlpiReceiptsScreenState extends State<GlpiReceiptsScreen> {
                     label: '${_resguardos.length} resguardos',
                   ),
                   AppHeaderBadge(
+                    icon: Icons.warning_amber_outlined,
+                    label:
+                        '${_resguardos.where((item) => item.isOverdue).length} vencidos',
+                  ),
+                  AppHeaderBadge(
+                    icon: Icons.event_available_outlined,
+                    label:
+                        '${_resguardos.where((item) => item.isDueSoon).length} por vencer',
+                  ),
+                  AppHeaderBadge(
                     icon: Icons.domain_outlined,
                     label: session?.activeEntityName ?? 'Sin entidad',
                   ),
@@ -493,6 +593,8 @@ class _GlpiReceiptsScreenState extends State<GlpiReceiptsScreen> {
                     'Codigo, usuario, nombre del activo o numero de inventario',
                 controller: _searchController,
                 prefixIcon: Icons.search,
+                suffixIcon: Icons.qr_code_scanner,
+                onSuffixIconPressed: _scanReceiptQr,
                 onChanged: (_) => setState(() {}),
               ),
               const SizedBox(height: 16),
@@ -527,6 +629,7 @@ class _GlpiReceiptsScreenState extends State<GlpiReceiptsScreen> {
                       onEdit: () => _editResguardo(record),
                       onDelete: () => _deleteResguardo(record),
                       onUploadSignature: () => _uploadSignatureDocument(record),
+                      onReturn: () => _returnResguardo(record),
                     ),
                   ),
                 ),
@@ -545,6 +648,7 @@ class _ReceiptCard extends StatelessWidget {
     required this.onEdit,
     required this.onDelete,
     required this.onUploadSignature,
+    required this.onReturn,
   });
 
   final ResguardoRecord record;
@@ -552,15 +656,15 @@ class _ReceiptCard extends StatelessWidget {
   final VoidCallback onEdit;
   final VoidCallback onDelete;
   final VoidCallback onUploadSignature;
+  final VoidCallback onReturn;
 
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: () {
-        Navigator.of(context).pushNamed(
-          AppRoutes.receiptDetail,
-          arguments: record,
-        );
+        Navigator.of(
+          context,
+        ).pushNamed(AppRoutes.receiptDetail, arguments: record);
       },
       child: Container(
         padding: const EdgeInsets.all(16),
@@ -569,138 +673,185 @@ class _ReceiptCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(20),
         ),
         child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      record.code,
-                      style: const TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(record.ticket.requester),
-                  ],
-                ),
-              ),
-              if (canManage)
-                PopupMenuButton<String>(
-                  onSelected: (value) {
-                    if (value == 'edit') onEdit();
-                    if (value == 'delete') onDelete();
-                    if (value == 'upload') onUploadSignature();
-                  },
-                  itemBuilder: (context) => [
-                    if (record.signatureStatus == SignatureStatus.pending)
-                      const PopupMenuItem(
-                        value: 'upload', 
-                        child: Text(
-                          'Adjuntar doc. firmado', 
-                          style: TextStyle(color: AppColors.primaryBlue),
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        record.code,
+                        style: const TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w800,
                         ),
                       ),
-                    const PopupMenuItem(value: 'edit', child: Text('Editar')),
-                    const PopupMenuItem(value: 'delete', child: Text('Eliminar')),
-                  ],
+                      const SizedBox(height: 4),
+                      Text(record.ticket.requester),
+                    ],
+                  ),
                 ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                decoration: BoxDecoration(
-                  color: record.signatureStatus == SignatureStatus.signed
-                      ? AppColors.success.withValues(alpha: 0.15)
-                      : AppColors.warning.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      record.signatureStatus == SignatureStatus.signed
-                          ? Icons.check_circle_outline
-                          : Icons.pending_actions_outlined,
-                      size: 16,
-                      color: record.signatureStatus == SignatureStatus.signed
-                          ? AppColors.success
-                          : AppColors.warning,
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      record.signatureStatus == SignatureStatus.signed
-                          ? 'Firmado'
-                          : 'Firma pendiente',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w700,
+                if (canManage)
+                  PopupMenuButton<String>(
+                    onSelected: (value) {
+                      if (value == 'edit') onEdit();
+                      if (value == 'delete') onDelete();
+                      if (value == 'upload') onUploadSignature();
+                      if (value == 'return') onReturn();
+                    },
+                    itemBuilder: (context) => [
+                      if (record.signatureStatus == SignatureStatus.pending)
+                        const PopupMenuItem(
+                          value: 'upload',
+                          child: Text(
+                            'Adjuntar doc. firmado',
+                            style: TextStyle(color: AppColors.primaryBlue),
+                          ),
+                        ),
+                      if (!record.isReturned)
+                        const PopupMenuItem(
+                          value: 'return',
+                          child: Text('Registrar devolucion'),
+                        ),
+                      const PopupMenuItem(value: 'edit', child: Text('Editar')),
+                      const PopupMenuItem(
+                        value: 'delete',
+                        child: Text('Eliminar'),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: record.signatureStatus == SignatureStatus.signed
+                        ? AppColors.success.withValues(alpha: 0.15)
+                        : AppColors.warning.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        record.signatureStatus == SignatureStatus.signed
+                            ? Icons.check_circle_outline
+                            : Icons.pending_actions_outlined,
+                        size: 16,
                         color: record.signatureStatus == SignatureStatus.signed
                             ? AppColors.success
                             : AppColors.warning,
                       ),
-                    ),
-                  ],
+                      const SizedBox(width: 6),
+                      Text(
+                        record.signatureStatus == SignatureStatus.signed
+                            ? 'Firmado'
+                            : 'Firma pendiente',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color:
+                              record.signatureStatus == SignatureStatus.signed
+                              ? AppColors.success
+                              : AppColors.warning,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              _ReceiptBadge(label: 'Movimiento', value: record.movementType),
-              _ReceiptBadge(label: 'Prestamo', value: record.loanType),
-              _ReceiptBadge(
-                label: 'Ubicacion',
-                value: record.location.isEmpty ? 'N/D' : record.location,
-              ),
-              _ReceiptBadge(
-                label: 'Empresa',
-                value: record.company.isEmpty ? 'N/D' : record.company,
-              ),
-              _ReceiptBadge(
-                label: 'Fecha',
-                value: record.ticket.date.isEmpty ? 'N/D' : record.ticket.date,
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Text(
-            'Activos:',
-            style: TextStyle(
-              color: Theme.of(context).textTheme.bodySmall?.color,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: record.assetLinks
-                .map(
-                  (asset) => Chip(
-                    label: Text(
-                      asset.inventoryNumber.isNotEmpty
-                          ? '${asset.typeLabel}: ${asset.name} (${asset.inventoryNumber})'
-                          : '${asset.typeLabel}: ${asset.name}',
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: _statusColor(record).withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    record.isOverdue
+                        ? 'Vencido'
+                        : record.isDueSoon
+                        ? 'Por vencer'
+                        : record.receiptStatus.label,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: _statusColor(record),
                     ),
                   ),
-                )
-                .toList(),
-          ),
-          if (record.observations.isNotEmpty) ...[
+                ),
+                _ReceiptBadge(label: 'Movimiento', value: record.movementType),
+                _ReceiptBadge(label: 'Prestamo', value: record.loanType),
+                _ReceiptBadge(
+                  label: 'Ubicacion',
+                  value: record.location.isEmpty ? 'N/D' : record.location,
+                ),
+                _ReceiptBadge(
+                  label: 'Empresa',
+                  value: record.company.isEmpty ? 'N/D' : record.company,
+                ),
+                _ReceiptBadge(
+                  label: 'Fecha',
+                  value: record.ticket.date.isEmpty
+                      ? 'N/D'
+                      : record.ticket.date,
+                ),
+              ],
+            ),
             const SizedBox(height: 12),
-            Text(record.observations),
+            Text(
+              'Activos:',
+              style: TextStyle(
+                color: Theme.of(context).textTheme.bodySmall?.color,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: record.assetLinks
+                  .map(
+                    (asset) => Chip(
+                      label: Text(
+                        asset.inventoryNumber.isNotEmpty
+                            ? '${asset.typeLabel}: ${asset.name} (${asset.inventoryNumber})'
+                            : '${asset.typeLabel}: ${asset.name}',
+                      ),
+                    ),
+                  )
+                  .toList(),
+            ),
+            if (record.observations.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Text(record.observations),
+            ],
           ],
-        ],
+        ),
       ),
-    ),
     );
   }
+}
+
+Color _statusColor(ResguardoRecord record) {
+  if (record.receiptStatus == ReceiptStatus.returned) return AppColors.success;
+  if (record.receiptStatus == ReceiptStatus.cancelled) return AppColors.error;
+  if (record.isOverdue) return AppColors.error;
+  if (record.isDueSoon) return AppColors.warning;
+  if (record.receiptStatus == ReceiptStatus.pendingSignature) {
+    return AppColors.warning;
+  }
+  return AppColors.primaryBlue;
 }
 
 class _ReceiptBadge extends StatelessWidget {

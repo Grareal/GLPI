@@ -1,10 +1,10 @@
-export 'auth_service.dart';
 export 'glpi_api_service.dart';
 export 'glpi_service.dart';
 export 'glpi_auth_service.dart';
 export 'glpi_history_repository.dart';
 export 'glpi_inventory_repository.dart';
 export 'glpi_lookup_repository.dart';
+export 'glpi_offline_repository.dart';
 export 'glpi_tickets_repository.dart';
 export 'glpi_users_repository.dart';
 export 'office_smtp_config.dart';
@@ -13,6 +13,5 @@ export 'receipt_notification_config.dart';
 export 'receipt_pdf_service.dart';
 export 'receipt_service.dart';
 export 'inventory_service.dart';
-export 'performance_service.dart';
 export 'theme_service.dart';
 export 'user_service.dart';

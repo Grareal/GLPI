@@ -1,7 +1,9 @@
 import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../database/app_database.dart';
 import '../models/glpi_models.dart';
 import 'glpi_api_service.dart';
 
@@ -29,118 +31,143 @@ class GlpiInventoryRepository {
     'Cartridge',
   ];
 
+  static const List<String> _optionalTypes = [
+    'Rack', 'PDU', 'Enclosure', 'Datacenter',
+    'PassiveDCEquipment', 'Cable', 'Consumable', 'Cartridge',
+  ];
+
+  static const int _pageSize = 250;
   static const int _limitPerType = 6000;
+  static const int _maxConcurrentTypes = 3;
+  static const int _defaultQueryLimit = 50;
+  static const String _legacyCacheKey = 'glpi_inventory_local_db';
+  static const String _migrationKey = 'inventory_drift_migration_v1';
 
-  List<InventoryAsset> _cachedAssets = [];
+  final AppDatabase _database = AppDatabase.instance;
   bool _isSyncing = false;
+
   final ValueNotifier<int> totalAssets = ValueNotifier<int>(0);
+  final ValueNotifier<int> cacheRevision = ValueNotifier<int>(0);
+  final ValueNotifier<bool> isSyncing = ValueNotifier<bool>(false);
 
-  List<InventoryAsset> get cachedAssets => _cachedAssets;
+  Future<void> init() async {
+    await _migrateLegacyCacheOnce();
+    await _loadCount();
+  }
 
-  Future<void> loadCache() async {
+  Future<void> _loadCount() async {
     try {
-      final prefs = await SharedPreferences.getInstance();
-      final jsonString = prefs.getString('glpi_inventory_local_db');
-      if (jsonString != null) {
-        final List<dynamic> decoded = jsonDecode(jsonString);
-        _cachedAssets = decoded.map((raw) {
-          return InventoryAsset.fromMap(raw['raw'], itemType: raw['_appItemType'] ?? '');
-        }).toList();
-
-        _cachedAssets.sort((a, b) {
-          final typeCompare = a.typeLabel.compareTo(b.typeLabel);
-          if (typeCompare != 0) return typeCompare;
-          return a.name.toLowerCase().compareTo(b.name.toLowerCase());
-        });
-        totalAssets.value = _cachedAssets.length;
-      }
-    } catch (e) {
-      _cachedAssets = [];
+      totalAssets.value = await _database.inventoryCount();
+      cacheRevision.value++;
+    } catch (error, stackTrace) {
+      debugPrint('No fue posible leer el conteo local: $error\n$stackTrace');
     }
   }
 
-  Future<void> saveCache() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final jsonList = _cachedAssets.map((asset) {
-        return {
-          '_appItemType': asset.itemType,
-          'raw': asset.raw,
-        };
-      }).toList();
-      await prefs.setString('glpi_inventory_local_db', jsonEncode(jsonList));
-    } catch (e) {
-      // Ignorar errores de escritura para no quebrar app
-    }
+  Future<List<InventoryAsset>> queryAssets({
+    String query = '',
+    String? itemType,
+    int limit = _defaultQueryLimit,
+    int offset = 0,
+  }) async {
+    final rows = await _database.readInventory(
+      query: query,
+      itemType: itemType,
+      limit: limit,
+      offset: offset,
+    );
+    return _parseAssets(rows);
   }
 
-  // Descarga optimizada en paralelo para mayor velocidad
+  Future<int> countAssets({String? itemType}) async {
+    return _database.inventoryCount(itemType: itemType);
+  }
+
+  Future<List<String>> getDistinctTypes() async {
+    return _database.readDistinctTypes();
+  }
+
   Future<void> syncSilently() async {
     if (_isSyncing) return;
     _isSyncing = true;
-
+    isSyncing.value = true;
     try {
-      if (_cachedAssets.isEmpty) {
-        await loadCache();
+      for (
+        var start = 0;
+        start < _inventoryTypes.length;
+        start += _maxConcurrentTypes
+      ) {
+        final end = (start + _maxConcurrentTypes).clamp(
+          0,
+          _inventoryTypes.length,
+        );
+        final group = _inventoryTypes.sublist(start, end);
+        await Future.wait(group.map(_syncType));
       }
-
-      final List<Future<List<InventoryAsset>>> futures = _inventoryTypes.map((type) async {
-        final typeAssets = <InventoryAsset>[];
-        int start = 0;
-        const int pageSize = 500;
-
-        try {
-          while (start < _limitPerType) {
-            final page = await GlpiApiService.instance
-                .listItems(type, start: start, end: start + pageSize - 1)
-                .timeout(const Duration(seconds: 25));
-
-            if (page.isEmpty) break;
-
-            final parsed = page
-                .map((item) => InventoryAsset.fromMap(item, itemType: type))
-                .toList();
-            
-            typeAssets.addAll(parsed);
-
-            // Si la página no está llena, es que no hay más
-            if (page.length < pageSize) break;
-            start += pageSize;
-          }
-          return typeAssets;
-        } catch (e) {
-          debugPrint('Error crítico cargando tipo $type: $e');
-          return typeAssets; // Devolvemos lo que hayamos alcanzado a bajar
-        }
-      }).toList();
-
-      final results = await Future.wait(futures);
-      final newAssets = results.expand((x) => x).toList();
-
-      _cachedAssets = newAssets;
-      _cachedAssets.sort((a, b) {
-        final tc = a.typeLabel.compareTo(b.typeLabel);
-        if (tc != 0) return tc;
-        return a.name.toLowerCase().compareTo(b.name.toLowerCase());
-      });
-      
-      totalAssets.value = _cachedAssets.length;
-      await saveCache();
+      await _loadCount();
     } finally {
       _isSyncing = false;
+      isSyncing.value = false;
     }
   }
 
-  // Wrapper robusto para pantallas que esperaban la lectura antigua
-  Future<List<InventoryAsset>> fetchAssets() async {
-    if (_cachedAssets.isEmpty) {
-      await loadCache();
+  Future<void> _syncType(String itemType) async {
+    final generation = DateTime.now().microsecondsSinceEpoch;
+    final isOptional = _optionalTypes.contains(itemType);
+    var start = 0;
+    try {
+      while (start < _limitPerType) {
+        // Intentar search endpoint primero (3-10x más rápido), fallback a listItems
+        List<Map<String, dynamic>> page;
+        try {
+          page = await GlpiApiService.instance
+              .listItemsViaSearch(
+                itemType,
+                start: start,
+                end: start + _pageSize - 1,
+              )
+              .timeout(
+                isOptional
+                    ? const Duration(seconds: 10)
+                    : const Duration(seconds: 20),
+              );
+        } catch (_) {
+          page = await GlpiApiService.instance
+              .listItems(
+                itemType,
+                start: start,
+                end: start + _pageSize - 1,
+                expandDropdowns: false,
+              )
+              .timeout(
+                isOptional
+                    ? const Duration(seconds: 15)
+                    : const Duration(seconds: 30),
+              );
+        }
+        if (page.isEmpty) break;
+        await _database.upsertInventoryBatch(
+          itemType: itemType,
+          generation: generation,
+          items: page,
+        );
+        if (page.length < _pageSize) break;
+        start += _pageSize;
+      }
+      await _database.finishTypeSync(
+        itemType: itemType,
+        generation: generation,
+      );
+    } catch (error, stackTrace) {
+      if (isOptional) {
+        debugPrint('$itemType no disponible (opcional): $error');
+        return;
+      }
+      await _database.recordSyncError(itemType, error);
+      debugPrint(
+        'Se conservó la caché anterior de $itemType: $error\n$stackTrace',
+      );
     }
-    // Si la cache interna y la cache leida esta vacia, esperar un resync obligado (primer login)
-    if (_cachedAssets.isEmpty) {
-      await syncSilently();
-    }
-    return _cachedAssets;
   }
 
   Future<int> createAsset({
@@ -158,10 +185,10 @@ class GlpiInventoryRepository {
       'serial': serial.trim(),
       'otherserial': inventoryNumber.trim(),
       'comment': comment.trim(),
-      'manufacturers_id': ?manufacturerId,
-      'computermodels_id': ?modelId,
-      'locations_id': ?locationId,
-      'states_id': ?statusId,
+      'manufacturers_id': manufacturerId,
+      'computermodels_id': modelId,
+      'locations_id': locationId,
+      'states_id': statusId,
     });
   }
 
@@ -181,10 +208,10 @@ class GlpiInventoryRepository {
       'serial': serial.trim(),
       'otherserial': inventoryNumber.trim(),
       'comment': comment.trim(),
-      'manufacturers_id': ?manufacturerId,
-      'computermodels_id': ?modelId,
-      'locations_id': ?locationId,
-      'states_id': ?statusId,
+      'manufacturers_id': manufacturerId,
+      'computermodels_id': modelId,
+      'locations_id': locationId,
+      'states_id': statusId,
     });
   }
 
@@ -192,35 +219,70 @@ class GlpiInventoryRepository {
     return GlpiApiService.instance.deleteItem('Computer', id);
   }
 
-  Future<void> updateAssetOwner(String itemType, int id, int ownerId, String ownerName) async {
-    final index = _cachedAssets.indexWhere((a) => a.id == id && a.itemType == itemType);
-    if (index != -1) {
-      final old = _cachedAssets[index];
-      _cachedAssets[index] = InventoryAsset(
-        id: old.id,
-        itemType: old.itemType,
-        typeLabel: old.typeLabel,
-        name: old.name,
-        serial: old.serial,
-        inventoryNumber: old.inventoryNumber,
-        status: old.status,
-        statusId: old.statusId,
-        entity: old.entity,
-        location: old.location,
-        locationId: old.locationId,
-        manufacturer: old.manufacturer,
-        manufacturerId: old.manufacturerId,
-        model: old.model,
-        modelId: old.modelId,
-        ownerName: ownerName.isEmpty ? 'Sin asignar' : ownerName,
-        ownerId: ownerId == 0 ? null : ownerId,
-        comment: old.comment,
-        raw: Map<String, dynamic>.from(old.raw)
-          ..['users_id'] = ownerId
-          ..['users_id_dropdown'] = ownerName,
-      );
-      totalAssets.value = _cachedAssets.length; // Notifica cambios si hay listeners
-      await saveCache();
+  Future<void> updateAssetOwner(
+    String itemType,
+    int id,
+    int ownerId,
+    String ownerName,
+  ) async {
+    await _database.updateOwner(
+      assetKey: '$itemType#$id',
+      ownerId: ownerId,
+      ownerName: ownerName,
+    );
+  }
+
+  List<InventoryAsset> _parseAssets(List<Map<String, dynamic>> rows) {
+    return rows.map((raw) {
+      final itemType =
+          raw['_appItemType']?.toString() ??
+          raw['itemtype']?.toString() ??
+          _guessItemType(raw);
+      return InventoryAsset.fromMap(raw, itemType: itemType);
+    }).toList();
+  }
+
+  String _guessItemType(Map<String, dynamic> raw) {
+    return raw['_appItemType']?.toString() ?? 'Computer';
+  }
+
+  Future<void> _migrateLegacyCacheOnce() async {
+    final preferences = await SharedPreferences.getInstance();
+    if (preferences.getBool(_migrationKey) == true) return;
+    final legacyJson = preferences.getString(_legacyCacheKey);
+    if (legacyJson != null && legacyJson.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(legacyJson);
+        if (decoded is List) {
+          final byType = <String, List<Map<String, dynamic>>>{};
+          for (final entry in decoded.whereType<Map>()) {
+            final map = Map<String, dynamic>.from(entry);
+            final type = map['_appItemType']?.toString() ?? 'Computer';
+            final rawValue = map['raw'];
+            if (rawValue is Map) {
+              final raw = Map<String, dynamic>.from(rawValue);
+              raw['_appItemType'] = type;
+              byType.putIfAbsent(type, () => []).add(raw);
+            }
+          }
+          final generation = DateTime.now().microsecondsSinceEpoch;
+          for (final entry in byType.entries) {
+            await _database.upsertInventoryBatch(
+              itemType: entry.key,
+              generation: generation,
+              items: entry.value,
+            );
+            await _database.finishTypeSync(
+              itemType: entry.key,
+              generation: generation,
+            );
+          }
+        }
+      } catch (error) {
+        debugPrint('No se pudo migrar la caché antigua: $error');
+      }
     }
+    await preferences.setBool(_migrationKey, true);
+    await preferences.remove(_legacyCacheKey);
   }
 }

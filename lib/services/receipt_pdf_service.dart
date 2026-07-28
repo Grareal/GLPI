@@ -11,6 +11,7 @@ class ReceiptPdfService {
     Uint8List? responsibleSignature,
     Uint8List? elaboratedSignature,
     Uint8List? approvedSignature,
+    String? qrPayload,
   }) async {
     final document = pw.Document();
     final responsibleImage = _buildMemoryImage(responsibleSignature);
@@ -32,25 +33,58 @@ class ReceiptPdfService {
         build: (context) => [
           pw.Row(
             mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
             children: [
-              pw.Text(
-                'RESGUARDO DE EQUIPO',
-                style: pw.TextStyle(
-                  fontSize: 18,
-                  fontWeight: pw.FontWeight.bold,
-                ),
+              pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                children: [
+                  pw.Text(
+                    'RESGUARDO DE EQUIPO',
+                    style: pw.TextStyle(
+                      fontSize: 18,
+                      fontWeight: pw.FontWeight.bold,
+                    ),
+                  ),
+                  pw.SizedBox(height: 8),
+                  pw.Text(
+                    'Asignacion de herramientas de trabajo, activos y otros',
+                    style: const pw.TextStyle(fontSize: 11),
+                  ),
+                ],
               ),
-              pw.Text(
-                receiptData['folio'] ?? 'SIN FOLIO',
-                style: const pw.TextStyle(fontSize: 12),
+              pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.end,
+                children: [
+                  pw.Text(
+                    receiptData['folio'] ?? 'SIN FOLIO',
+                    style: const pw.TextStyle(fontSize: 12),
+                  ),
+                  if (qrPayload != null && qrPayload.trim().isNotEmpty) ...[
+                    pw.SizedBox(height: 6),
+                    pw.BarcodeWidget(
+                      barcode: pw.Barcode.qrCode(),
+                      data: qrPayload,
+                      width: 58,
+                      height: 58,
+                    ),
+                  ],
+                ],
               ),
             ],
           ),
-          pw.SizedBox(height: 8),
-          pw.Text(
-            'Asignacion de herramientas de trabajo, activos y otros',
-            style: const pw.TextStyle(fontSize: 11),
-          ),
+          if (qrPayload != null && qrPayload.trim().isNotEmpty) ...[
+            pw.SizedBox(height: 6),
+            pw.Align(
+              alignment: pw.Alignment.centerRight,
+              child: pw.Text(
+                'Escanea para buscar el resguardo en la app',
+                style: const pw.TextStyle(
+                  fontSize: 8,
+                  color: PdfColors.grey600,
+                ),
+              ),
+            ),
+          ],
           pw.SizedBox(height: 16),
           _buildInfoTable(receiptData),
           pw.SizedBox(height: 18),

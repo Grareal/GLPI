@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../models/glpi_models.dart';
@@ -6,6 +8,8 @@ import '../services/glpi_inventory_repository.dart';
 import '../services/glpi_lookup_repository.dart';
 import '../themes/app_colors.dart';
 import '../widgets/index.dart';
+
+const int _pageSize = 50;
 
 class GlpiInventoryScreen extends StatefulWidget {
   const GlpiInventoryScreen({super.key});
@@ -16,15 +20,22 @@ class GlpiInventoryScreen extends StatefulWidget {
 
 class _GlpiInventoryScreenState extends State<GlpiInventoryScreen> {
   final _searchController = TextEditingController();
+  final _scrollController = ScrollController();
 
   bool _loading = true;
+  bool _loadingMore = false;
   String? _error;
   String _selectedCategory = 'Todos';
   List<InventoryAsset> _assets = const [];
+  List<String> _availableTypes = [];
+  Timer? _searchDebounce;
   List<GlpiLookupValue> _manufacturers = const [];
   List<GlpiLookupValue> _models = const [];
   List<GlpiLookupValue> _locations = const [];
   List<GlpiLookupValue> _states = const [];
+  int _currentOffset = 0;
+  bool _hasMore = true;
+  String _currentQuery = '';
 
   bool get _canManage {
     final session = GlpiApiService.instance.session.value;
@@ -34,16 +45,32 @@ class _GlpiInventoryScreenState extends State<GlpiInventoryScreen> {
   @override
   void initState() {
     super.initState();
-    _loadData();
+    _scrollController.addListener(_onScroll);
+    _loadInitialData();
   }
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _searchController.dispose();
+    _scrollController.dispose();
     super.dispose();
   }
 
-  Future<void> _loadData() async {
+  void _onScroll() {
+    if (_scrollController.position.pixels >=
+            _scrollController.position.maxScrollExtent - 200 &&
+        !_loadingMore &&
+        _hasMore &&
+        !_loading) {
+      _loadMore();
+    }
+  }
+
+  String get _currentItemType =>
+      _selectedCategory == 'Todos' ? '' : _selectedCategory;
+
+  Future<void> _loadInitialData() async {
     setState(() {
       _loading = true;
       _assets = const [];
@@ -56,7 +83,7 @@ class _GlpiInventoryScreenState extends State<GlpiInventoryScreen> {
         GlpiLookupRepository.instance.fetchComputerModels(),
         GlpiLookupRepository.instance.fetchLocations(),
         GlpiLookupRepository.instance.fetchStates(),
-        GlpiInventoryRepository.instance.fetchAssets(),
+        GlpiInventoryRepository.instance.getDistinctTypes(),
       ]);
 
       if (!mounted) return;
@@ -65,11 +92,10 @@ class _GlpiInventoryScreenState extends State<GlpiInventoryScreen> {
         _models = results[1] as List<GlpiLookupValue>;
         _locations = results[2] as List<GlpiLookupValue>;
         _states = results[3] as List<GlpiLookupValue>;
-        
-        final localAssets = results[4] as List<InventoryAsset>;
-        _assets = localAssets;
-        _loading = false;
+        _availableTypes = results[4] as List<String>;
       });
+
+      await _search(pageSize: _pageSize);
     } catch (error) {
       if (!mounted) return;
       setState(() {
@@ -79,22 +105,75 @@ class _GlpiInventoryScreenState extends State<GlpiInventoryScreen> {
     }
   }
 
-  List<InventoryAsset> get _filteredAssets {
-    final query = _searchController.text.toLowerCase().trim();
-    var list = _assets;
-    if (_selectedCategory != 'Todos') {
-      list = list.where((a) => a.typeLabel == _selectedCategory).toList();
+  Future<void> _search({int pageSize = _pageSize}) async {
+    _currentOffset = 0;
+    _hasMore = true;
+    try {
+      final results = await GlpiInventoryRepository.instance.queryAssets(
+        query: _currentQuery,
+        itemType: _currentItemType.isEmpty ? null : _currentItemType,
+        limit: pageSize,
+        offset: 0,
+      );
+      if (!mounted) return;
+      setState(() {
+        _assets = results;
+        _currentOffset = results.length;
+        _hasMore = results.length >= pageSize;
+        _loading = false;
+        _loadingMore = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _error = error.toString();
+        _loading = false;
+        _loadingMore = false;
+      });
     }
-    if (query.isEmpty) return list;
-    return list.where((asset) {
-      return asset.name.toLowerCase().contains(query) ||
-          asset.serial.toLowerCase().contains(query) ||
-          asset.inventoryNumber.toLowerCase().contains(query) ||
-          asset.ownerName.toLowerCase().contains(query) ||
-          asset.typeLabel.toLowerCase().contains(query) ||
-          asset.manufacturer.toLowerCase().contains(query) ||
-          asset.model.toLowerCase().contains(query);
-    }).toList();
+  }
+
+  Future<void> _loadMore() async {
+    if (_loadingMore || !_hasMore) return;
+    setState(() => _loadingMore = true);
+
+    try {
+      final results = await GlpiInventoryRepository.instance.queryAssets(
+        query: _currentQuery,
+        itemType: _currentItemType.isEmpty ? null : _currentItemType,
+        limit: _pageSize,
+        offset: _currentOffset,
+      );
+      if (!mounted) return;
+      setState(() {
+        _assets = [..._assets, ...results];
+        _currentOffset = _assets.length;
+        _hasMore = results.length >= _pageSize;
+        _loadingMore = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _loadingMore = false);
+    }
+  }
+
+  void _onSearchChanged(String value) {
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 300), () async {
+      final query = value.trim().toLowerCase();
+      if (_currentQuery != query) {
+        _currentQuery = query;
+        await _search();
+      }
+    });
+  }
+
+  void _onCategoryChanged(String category) async {
+    setState(() {
+      _selectedCategory = category;
+      _loading = true;
+    });
+    await _search();
   }
 
   void _showAssetDetails(InventoryAsset asset) {
@@ -141,13 +220,14 @@ class _GlpiInventoryScreenState extends State<GlpiInventoryScreen> {
               child: ListView.separated(
                 padding: const EdgeInsets.all(20),
                 itemCount: asset.raw.keys.length,
-                separatorBuilder: (_, __) => Divider(
-                  color: Colors.white.withValues(alpha: 0.05),
-                ),
+                separatorBuilder: (_, __) =>
+                    Divider(color: Colors.white.withValues(alpha: 0.05)),
                 itemBuilder: (context, index) {
                   final key = asset.raw.keys.elementAt(index);
                   final value = asset.raw[key];
-                  if (value == null || value.toString().isEmpty || value.toString() == 'null') {
+                  if (value == null ||
+                      value.toString().isEmpty ||
+                      value.toString() == 'null') {
                     return const SizedBox.shrink();
                   }
                   return Container(
@@ -177,7 +257,9 @@ class _GlpiInventoryScreenState extends State<GlpiInventoryScreen> {
                           style: TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.w500,
-                            color: Theme.of(context).textTheme.bodyMedium?.color,
+                            color: Theme.of(
+                              context,
+                            ).textTheme.bodyMedium?.color,
                           ),
                         ),
                       ],
@@ -201,7 +283,9 @@ class _GlpiInventoryScreenState extends State<GlpiInventoryScreen> {
       text: asset?.inventoryNumber ?? '',
     );
     final commentController = TextEditingController(text: asset?.comment ?? '');
-    int? selectedManufacturerId = asset?.manufacturerId == 0 ? null : asset?.manufacturerId;
+    int? selectedManufacturerId = asset?.manufacturerId == 0
+        ? null
+        : asset?.manufacturerId;
     int? selectedModelId = asset?.modelId == 0 ? null : asset?.modelId;
     int? selectedLocationId = asset?.locationId == 0 ? null : asset?.locationId;
     int? selectedStateId = asset?.statusId == 0 ? null : asset?.statusId;
@@ -421,7 +505,7 @@ class _GlpiInventoryScreenState extends State<GlpiInventoryScreen> {
     );
 
     if (didSave == true) {
-      await _loadData();
+      await _search();
     }
   }
 
@@ -454,7 +538,7 @@ class _GlpiInventoryScreenState extends State<GlpiInventoryScreen> {
     try {
       await GlpiInventoryRepository.instance.deleteAsset(asset.id);
       if (!mounted) return;
-      await _loadData();
+      await _search();
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Activo eliminado correctamente.'),
@@ -472,16 +556,43 @@ class _GlpiInventoryScreenState extends State<GlpiInventoryScreen> {
     }
   }
 
+  String _assetTypeLabel(String itemType) {
+    switch (itemType) {
+      case 'Computer': return 'Computadora';
+      case 'Monitor': return 'Monitor';
+      case 'Printer': return 'Impresora';
+      case 'NetworkEquipment': return 'Red';
+      case 'Peripheral': return 'Periferico';
+      case 'Phone': return 'Telefono';
+      case 'Software': return 'Programa';
+      case 'SoftwareLicense': return 'Licencia';
+      case 'Rack': return 'Bastidor';
+      case 'PDU': return 'PDU';
+      case 'Enclosure': return 'Recinto';
+      case 'Datacenter': return 'Datacenter';
+      case 'PassiveDCEquipment': return 'Equipo pasivo';
+      case 'Cable': return 'Cable';
+      case 'Consumable': return 'Consumible';
+      case 'Cartridge': return 'Cartucho';
+      default: return itemType;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final session = GlpiApiService.instance.session.value;
-    final filtered = _filteredAssets;
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Inventario'),
         actions: [
-          IconButton(onPressed: _loadData, icon: const Icon(Icons.refresh)),
+          IconButton(
+            onPressed: () async {
+              setState(() => _loading = true);
+              await _search();
+            },
+            icon: const Icon(Icons.refresh),
+          ),
         ],
       ),
       floatingActionButton: _canManage
@@ -493,8 +604,12 @@ class _GlpiInventoryScreenState extends State<GlpiInventoryScreen> {
           : null,
       body: AnimatedBackground(
         child: RefreshIndicator(
-          onRefresh: _loadData,
+          onRefresh: () async {
+            setState(() => _loading = true);
+            await _search();
+          },
           child: ListView(
+            controller: _scrollController,
             padding: const EdgeInsets.all(16),
             children: [
               const AppHeroHeader(
@@ -508,9 +623,15 @@ class _GlpiInventoryScreenState extends State<GlpiInventoryScreen> {
                 spacing: 10,
                 runSpacing: 10,
                 children: [
-                  AppHeaderBadge(
-                    icon: Icons.inventory_2_outlined,
-                    label: '${_assets.length} activos',
+                  ValueListenableBuilder<int>(
+                    valueListenable:
+                        GlpiInventoryRepository.instance.totalAssets,
+                    builder: (context, count, _) {
+                      return AppHeaderBadge(
+                        icon: Icons.inventory_2_outlined,
+                        label: count == 0 ? 'Cargando...' : '$count activos',
+                      );
+                    },
                   ),
                   AppHeaderBadge(
                     icon: Icons.domain_outlined,
@@ -525,42 +646,45 @@ class _GlpiInventoryScreenState extends State<GlpiInventoryScreen> {
                 scrollDirection: Axis.horizontal,
                 physics: const BouncingScrollPhysics(),
                 child: Row(
-                  children: [
-                    'Todos',
-                    ..._assets.map((a) => a.typeLabel).toSet().toList()..sort()
-                  ]
-                      .map(
-                        (category) => Padding(
-                          padding: const EdgeInsets.only(right: 8),
-                          child: ChoiceChip(
-                            label: Text(category),
-                            selected: _selectedCategory == category,
-                            onSelected: (selected) {
-                              if (selected) {
-                                setState(() => _selectedCategory = category);
-                              }
-                            },
-                            selectedColor: AppColors.primaryBlue.withValues(
-                              alpha: 0.2,
+                  children:
+                      [
+                            'Todos',
+                            ..._availableTypes,
+                          ]
+                          .map(
+                            (category) => Padding(
+                              padding: const EdgeInsets.only(right: 8),
+                              child: ChoiceChip(
+                                label: Text(_assetTypeLabel(category)),
+                                selected: _selectedCategory == category,
+                                onSelected: (selected) {
+                                  if (selected) {
+                                    _onCategoryChanged(category);
+                                  }
+                                },
+                                selectedColor: AppColors.primaryBlue.withValues(
+                                  alpha: 0.2,
+                                ),
+                                labelStyle: TextStyle(
+                                  color: _selectedCategory == category
+                                      ? AppColors.primaryBlue
+                                      : Colors.black87,
+                                  fontWeight: _selectedCategory == category
+                                      ? FontWeight.bold
+                                      : FontWeight.normal,
+                                ),
+                                backgroundColor: Colors.white,
+                                side: BorderSide(
+                                  color: _selectedCategory == category
+                                      ? AppColors.primaryBlue.withValues(
+                                          alpha: 0.5,
+                                        )
+                                      : Colors.black26,
+                                ),
+                              ),
                             ),
-                            labelStyle: TextStyle(
-                              color: _selectedCategory == category
-                                  ? AppColors.primaryBlue
-                                  : Colors.black87,
-                              fontWeight: _selectedCategory == category
-                                  ? FontWeight.bold
-                                  : FontWeight.normal,
-                            ),
-                            backgroundColor: Colors.white,
-                            side: BorderSide(
-                              color: _selectedCategory == category 
-                                  ? AppColors.primaryBlue.withValues(alpha: 0.5) 
-                                  : Colors.black26,
-                            ),
-                          ),
-                        ),
-                      )
-                      .toList(),
+                          )
+                          .toList(),
                 ),
               ),
               const SizedBox(height: 16),
@@ -569,7 +693,7 @@ class _GlpiInventoryScreenState extends State<GlpiInventoryScreen> {
                 hint: 'Nombre, serie, inventario, marca, modelo o usuario',
                 controller: _searchController,
                 prefixIcon: Icons.search,
-                onChanged: (_) => setState(() {}),
+                onChanged: _onSearchChanged,
               ),
               const SizedBox(height: 16),
               if (_loading)
@@ -586,7 +710,7 @@ class _GlpiInventoryScreenState extends State<GlpiInventoryScreen> {
                   title: 'No fue posible cargar el inventario',
                   message: _error!,
                 )
-              else if (filtered.isEmpty)
+              else if (_assets.isEmpty)
                 const _InventoryEmptyState(
                   icon: Icons.search_off_outlined,
                   color: AppColors.primaryBlue,
@@ -594,7 +718,7 @@ class _GlpiInventoryScreenState extends State<GlpiInventoryScreen> {
                   message: 'No encontramos activos con esa busqueda.',
                 )
               else
-                ...filtered.map(
+                ..._assets.map(
                   (asset) => Padding(
                     padding: const EdgeInsets.only(bottom: 12),
                     child: _AssetCard(
@@ -603,6 +727,26 @@ class _GlpiInventoryScreenState extends State<GlpiInventoryScreen> {
                       onEdit: () => _openEditor(asset: asset),
                       onDelete: () => _deleteAsset(asset),
                       onShowDetails: () => _showAssetDetails(asset),
+                    ),
+                  ),
+                ),
+              if (_loadingMore)
+                const Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(16),
+                    child: CircularProgressIndicator(),
+                  ),
+                ),
+              if (!_hasMore && _assets.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Center(
+                    child: Text(
+                      '${_assets.length} activos cargados',
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.6),
+                        fontSize: 13,
+                      ),
                     ),
                   ),
                 ),
@@ -708,27 +852,39 @@ class _AssetCard extends StatelessWidget {
             children: [
               _AssetBadge(
                 label: 'Serie',
-                value: asset.serial.isEmpty || asset.serial == '0' ? 'N/D' : asset.serial,
+                value: asset.serial.isEmpty || asset.serial == '0'
+                    ? 'N/D'
+                    : asset.serial,
               ),
               _AssetBadge(
-                label: 'Marca', 
-                value: asset.manufacturer.isEmpty || asset.manufacturer == '0' ? 'N/D' : asset.manufacturer,
+                label: 'Marca',
+                value: asset.manufacturer.isEmpty || asset.manufacturer == '0'
+                    ? 'N/D'
+                    : asset.manufacturer,
               ),
               _AssetBadge(
-                label: 'Modelo', 
-                value: asset.model.isEmpty || asset.model == '0' ? 'N/D' : asset.model,
+                label: 'Modelo',
+                value: asset.model.isEmpty || asset.model == '0'
+                    ? 'N/D'
+                    : asset.model,
               ),
               _AssetBadge(
-                label: 'Estado', 
-                value: asset.status.isEmpty || asset.status == '0' ? 'N/D' : asset.status,
+                label: 'Estado',
+                value: asset.status.isEmpty || asset.status == '0'
+                    ? 'N/D'
+                    : asset.status,
               ),
               _AssetBadge(
-                label: 'Ubicacion', 
-                value: asset.location.isEmpty || asset.location == '0' ? 'Sin ubicar' : asset.location,
+                label: 'Ubicacion',
+                value: asset.location.isEmpty || asset.location == '0'
+                    ? 'Sin ubicar'
+                    : asset.location,
               ),
               _AssetBadge(
-                label: 'Asignado a', 
-                value: asset.ownerName.isEmpty || asset.ownerName == '0' ? 'Nadie' : asset.ownerName,
+                label: 'Asignado a',
+                value: asset.ownerName.isEmpty || asset.ownerName == '0'
+                    ? 'Nadie'
+                    : asset.ownerName,
               ),
             ],
           ),

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../routes/app_routes.dart';
@@ -18,9 +20,10 @@ class GlpiHomeScreen extends StatefulWidget {
 
 class _GlpiHomeScreenState extends State<GlpiHomeScreen> {
   bool _loading = true;
-  String? _error;
   int _users = 0;
   int _resguardos = 0;
+  int _overdueResguardos = 0;
+  int _dueSoonResguardos = 0;
 
   @override
   void initState() {
@@ -29,29 +32,50 @@ class _GlpiHomeScreenState extends State<GlpiHomeScreen> {
   }
 
   Future<void> _loadDashboard() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
+    // Intentar mostrar caché inmediatamente (no bloquea la UI)
+    try {
+      final cachedUsers = await GlpiUsersRepository.instance.fetchUsers();
+      final cachedResguardos = await GlpiTicketsRepository.instance
+          .fetchResguardos();
+      if (!mounted) return;
+      setState(() {
+        _users = cachedUsers.length;
+        final resguardos = cachedResguardos.whereType<dynamic>().toList();
+        _resguardos = resguardos.length;
+        _overdueResguardos =
+            resguardos.where((item) => item.isOverdue == true).length;
+        _dueSoonResguardos =
+            resguardos.where((item) => item.isDueSoon == true).length;
+        _loading = false;
+      });
+    } catch (_) {
+      // Sin caché aún — mostrar loading mientras refresca
+    }
 
+    // Refrescar desde API en segundo plano (no bloquea)
+    unawaited(_refreshInBackground());
+  }
+
+  Future<void> _refreshInBackground() async {
     try {
       final results = await Future.wait([
-        GlpiUsersRepository.instance.fetchUsers(),
-        GlpiTicketsRepository.instance.fetchResguardos(),
+        GlpiUsersRepository.instance.fetchUsers(forceRefresh: true),
+        GlpiTicketsRepository.instance.fetchResguardos(forceRefresh: true),
       ]);
-
       if (!mounted) return;
       setState(() {
         _users = (results[0] as List).length;
-        _resguardos = (results[1] as List).length;
+        final resguardos = (results[1] as List).whereType<dynamic>().toList();
+        _resguardos = resguardos.length;
+        _overdueResguardos =
+            resguardos.where((item) => item.isOverdue == true).length;
+        _dueSoonResguardos =
+            resguardos.where((item) => item.isDueSoon == true).length;
         _loading = false;
       });
-    } catch (error) {
+    } catch (_) {
       if (!mounted) return;
-      setState(() {
-        _error = error.toString();
-        _loading = false;
-      });
+      setState(() => _loading = false);
     }
   }
 
@@ -106,7 +130,6 @@ class _GlpiHomeScreenState extends State<GlpiHomeScreen> {
     }
 
     final canManageUsers = session.canManageUsers || session.isSuperAdmin;
-    final isPipe = session.loginName.toLowerCase() == 'pipe';
 
     return Scaffold(
       appBar: AppBar(
@@ -255,11 +278,14 @@ class _GlpiHomeScreenState extends State<GlpiHomeScreen> {
                         runSpacing: 10,
                         children: [
                           ValueListenableBuilder<int>(
-                            valueListenable: GlpiInventoryRepository.instance.totalAssets,
+                            valueListenable:
+                                GlpiInventoryRepository.instance.totalAssets,
                             builder: (context, count, _) {
                               return AppHeaderBadge(
                                 icon: Icons.inventory_2_outlined,
-                                label: count == 0 ? 'Cargando...' : '$count activos',
+                                label: count == 0
+                                    ? 'Cargando...'
+                                    : '$count activos',
                               );
                             },
                           ),
@@ -271,26 +297,20 @@ class _GlpiHomeScreenState extends State<GlpiHomeScreen> {
                             icon: Icons.assignment_outlined,
                             label: _loading ? '...' : '$_resguardos resguardos',
                           ),
+                          AppHeaderBadge(
+                            icon: Icons.warning_amber_outlined,
+                            label: _loading
+                                ? '...'
+                                : '$_overdueResguardos vencidos',
+                          ),
+                          AppHeaderBadge(
+                            icon: Icons.event_available_outlined,
+                            label: _loading
+                                ? '...'
+                                : '$_dueSoonResguardos por vencer',
+                          ),
                         ],
                       ),
-                      if (_error != null) ...[
-                        const SizedBox(height: 16),
-                        Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.14),
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                          child: Text(
-                            _error!,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              height: 1.4,
-                            ),
-                          ),
-                        ),
-                      ],
                       const SizedBox(height: 20),
                       GridView.count(
                         crossAxisCount: 2,
@@ -349,15 +369,6 @@ class _GlpiHomeScreenState extends State<GlpiHomeScreen> {
                             backgroundColor: const Color(0xFF7B68A6),
                             onTap: () => _navigateTo(AppRoutes.history),
                           ),
-                          if (isPipe)
-                            AnimatedMenuItem(
-                              title: 'Abyss Survivor',
-                              subtitle: 'Modo arcade',
-                              icon: Icons.auto_awesome_motion_rounded,
-                              iconColor: Colors.white,
-                              backgroundColor: const Color(0xFF1D3557),
-                              onTap: () => _navigateTo(AppRoutes.survivorGame),
-                            ),
                           AnimatedMenuItem(
                             title: 'Configuracion',
                             subtitle: 'Preferencias',
@@ -444,12 +455,6 @@ class _GlpiHomeScreenState extends State<GlpiHomeScreen> {
                 title: 'Configuracion',
                 onTap: () => _navigateTo(AppRoutes.appSettings),
               ),
-              if (isPipe)
-                _DrawerItem(
-                  icon: Icons.auto_awesome_motion_rounded,
-                  title: 'Abyss Survivor',
-                  onTap: () => _navigateTo(AppRoutes.survivorGame),
-                ),
               const Divider(color: Colors.white24, height: 20),
               _DrawerItem(
                 icon: Icons.logout,

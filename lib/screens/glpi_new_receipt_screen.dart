@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -33,6 +34,7 @@ class _GlpiNewReceiptScreenState extends State<GlpiNewReceiptScreen> {
   final _approvedByController = TextEditingController();
   final _returnDateController = TextEditingController();
   final _observationsController = TextEditingController();
+  Timer? _searchDebounce;
 
   final ReceiptPdfService _pdfService = ReceiptPdfService();
   final ReceiptEmailService _emailService = ReceiptEmailService();
@@ -57,6 +59,8 @@ class _GlpiNewReceiptScreenState extends State<GlpiNewReceiptScreen> {
   void initState() {
     super.initState();
     _loadData();
+
+    _assetSearchController.addListener(_onSearchListener);
     final session = GlpiApiService.instance.session.value;
     if (session != null) {
       _approvedByController.text = session.displayName;
@@ -65,6 +69,8 @@ class _GlpiNewReceiptScreenState extends State<GlpiNewReceiptScreen> {
 
   @override
   void dispose() {
+    _assetSearchController.removeListener(_onSearchListener);
+    _searchDebounce?.cancel();
     _assetSearchController.dispose();
     _locationController.dispose();
     _departmentController.dispose();
@@ -77,11 +83,32 @@ class _GlpiNewReceiptScreenState extends State<GlpiNewReceiptScreen> {
     super.dispose();
   }
 
+  void _onSearchListener() {
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 200), _onSearchChanged);
+  }
+
+  Future<void> _onSearchChanged() async {
+    final query = _assetSearchController.text.trim();
+    if (query.isEmpty) {
+      final fresh = await GlpiInventoryRepository.instance.queryAssets(limit: 200);
+      if (!mounted) return;
+      setState(() => _assets = fresh);
+      return;
+    }
+    final results = await GlpiInventoryRepository.instance.queryAssets(
+      query: query,
+      limit: 50,
+    );
+    if (!mounted) return;
+    setState(() => _assets = results);
+  }
+
   Future<void> _loadData() async {
     try {
       final results = await Future.wait([
         GlpiUsersRepository.instance.fetchUsers(),
-        GlpiInventoryRepository.instance.fetchAssets(),
+        GlpiInventoryRepository.instance.queryAssets(limit: 200),
       ]);
 
       if (!mounted) return;
@@ -104,13 +131,8 @@ class _GlpiNewReceiptScreenState extends State<GlpiNewReceiptScreen> {
 
   List<InventoryAsset> get _filteredAssets {
     final query = _assetSearchController.text.toLowerCase().trim();
-    
-    // Filtramos para asegurar que SOLO se muestren activos que no tienen un usuario asignado.
-    // Esto evita duplicaciones de resguardos.
-    // Remove the filter for availableAssets, include all but filter by query
     final allAssets = _assets;
-    if (query.isEmpty) return allAssets.take(100).toList(); // Limit initially
-    
+    if (query.isEmpty) return allAssets.take(100).toList();
     return allAssets.where((asset) {
       return asset.name.toLowerCase().contains(query) ||
           asset.serial.toLowerCase().contains(query) ||
@@ -167,12 +189,18 @@ class _GlpiNewReceiptScreenState extends State<GlpiNewReceiptScreen> {
       return;
     }
 
-    final alreadyAssigned = matches.where((a) => a.ownerId != null && a.ownerId != 0).toList();
+    final alreadyAssigned = matches
+        .where((a) => a.ownerId != null && a.ownerId != 0)
+        .toList();
     if (alreadyAssigned.isNotEmpty) {
-       final owners = alreadyAssigned.map((a) => '${a.name} (${a.ownerName})').join(', ');
-       ScaffoldMessenger.of(context).showSnackBar(
+      final owners = alreadyAssigned
+          .map((a) => '${a.name} (${a.ownerName})')
+          .join(', ');
+      ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Activo(s) ya asignados: $owners. Retorne el equipo primero si desea reasignarlo.'),
+          content: Text(
+            'Activo(s) ya asignados: $owners. Retorne el equipo primero si desea reasignarlo.',
+          ),
           backgroundColor: AppColors.warning,
         ),
       );
@@ -247,7 +275,7 @@ class _GlpiNewReceiptScreenState extends State<GlpiNewReceiptScreen> {
     Uint8List? responsibleSignature;
     Uint8List? elaboratedSignature;
     Uint8List? approvedSignature;
-    
+
     if (signNow) {
       responsibleSignature = await showSignaturePadDialog(
         context,
@@ -289,7 +317,9 @@ class _GlpiNewReceiptScreenState extends State<GlpiNewReceiptScreen> {
         approvedBy: _approvedByController.text,
         returnDate: _returnDateController.text,
         observations: _observationsController.text,
-        signatureStatus: signNow ? SignatureStatus.signed : SignatureStatus.pending,
+        signatureStatus: signNow
+            ? SignatureStatus.signed
+            : SignatureStatus.pending,
       );
 
       final code = result['code'];
@@ -328,7 +358,10 @@ class _GlpiNewReceiptScreenState extends State<GlpiNewReceiptScreen> {
             },
           )
           .toList();
-      if (signNow && responsibleSignature != null && elaboratedSignature != null && approvedSignature != null) {
+      if (signNow &&
+          responsibleSignature != null &&
+          elaboratedSignature != null &&
+          approvedSignature != null) {
         // Generate PDF Bytes
         final pdfBytes = await _pdfService.generateReceiptPdf(
           receiptData: receiptData,
@@ -336,13 +369,19 @@ class _GlpiNewReceiptScreenState extends State<GlpiNewReceiptScreen> {
           responsibleSignature: responsibleSignature,
           elaboratedSignature: elaboratedSignature,
           approvedSignature: approvedSignature,
+          qrPayload: code.toString(),
         );
 
         // Upload PDF to GLPI to centralize the digitally signed document immediately
         try {
+          if (result['isOffline'] == true) {
+            throw const GlpiApiException(
+              'El resguardo offline subira documentos al sincronizarse manualmente.',
+            );
+          }
           await GlpiApiService.instance.uploadDocument(
-            itemType: 'User',
-            itemId: requester.id,
+            itemType: 'Ticket',
+            itemId: int.tryParse(result['ticketId'].toString()) ?? requester.id,
             filename: 'resguardo_${code}_firmado.pdf',
             bytes: pdfBytes,
           );
@@ -357,12 +396,17 @@ class _GlpiNewReceiptScreenState extends State<GlpiNewReceiptScreen> {
 
         if (kIsWeb) {
           // En web compartimos o descargamos el PDF
-          await Printing.sharePdf(bytes: pdfBytes, filename: 'resguardo_$code.pdf');
-          
+          await Printing.sharePdf(
+            bytes: pdfBytes,
+            filename: 'resguardo_$code.pdf',
+          );
+
           if (!mounted) return;
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-              content: Text('Resguardo generado y descargado correctamente. El envio de correos no esta disponible en web.'),
+              content: Text(
+                'Resguardo generado y descargado correctamente. El envio de correos no esta disponible en web.',
+              ),
               backgroundColor: AppColors.success,
             ),
           );
@@ -380,7 +424,7 @@ class _GlpiNewReceiptScreenState extends State<GlpiNewReceiptScreen> {
             body:
                 'Adjunto el resguardo de activos asignados.\n\nUsuario: ${requester.displayName}\nActivos: ${_selectedAssets.length}\nFecha: $receiptDate',
           );
-          
+
           if (!mounted) return;
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
@@ -477,42 +521,58 @@ class _GlpiNewReceiptScreenState extends State<GlpiNewReceiptScreen> {
                           Autocomplete<GlpiUserRecord>(
                             displayStringForOption: (option) =>
                                 '${option.displayName} (${option.employeeNumber.isNotEmpty ? option.employeeNumber : option.login})',
-                            optionsBuilder: (TextEditingValue textEditingValue) {
-                              if (textEditingValue.text.isEmpty) {
-                                return const Iterable<GlpiUserRecord>.empty();
-                              }
-                              final query = textEditingValue.text.toLowerCase();
-                              return _users.where((user) {
-                                return user.displayName.toLowerCase().contains(query) ||
-                                    user.employeeNumber.toLowerCase().contains(query) ||
-                                    user.login.toLowerCase().contains(query);
-                              });
-                            },
+                            optionsBuilder:
+                                (TextEditingValue textEditingValue) {
+                                  if (textEditingValue.text.isEmpty) {
+                                    return const Iterable<
+                                      GlpiUserRecord
+                                    >.empty();
+                                  }
+                                  final query = textEditingValue.text
+                                      .toLowerCase();
+                                  return _users.where((user) {
+                                    return user.displayName
+                                            .toLowerCase()
+                                            .contains(query) ||
+                                        user.employeeNumber
+                                            .toLowerCase()
+                                            .contains(query) ||
+                                        user.login.toLowerCase().contains(
+                                          query,
+                                        );
+                                  });
+                                },
                             onSelected: (GlpiUserRecord selection) {
                               setState(() {
                                 _selectedUserId = selection.id;
                                 _locationController.text = selection.location;
-                                _departmentController.text = selection.department;
+                                _departmentController.text =
+                                    selection.department;
                                 _positionController.text = selection.title;
                                 _siteController.text = selection.location;
                                 _companyController.text = selection.company;
                               });
                             },
                             fieldViewBuilder:
-                                (context, controller, focusNode, onFieldSubmitted) {
-                              return CustomTextField(
-                                label: 'Usuario receptor',
-                                hint: 'Buscar por nombre o num. empleado',
-                                controller: controller,
-                                focusNode: focusNode,
-                                prefixIcon: Icons.person_outline,
-                                onChanged: (value) {
-                                  if (value.isEmpty) {
-                                    setState(() => _selectedUserId = null);
-                                  }
+                                (
+                                  context,
+                                  controller,
+                                  focusNode,
+                                  onFieldSubmitted,
+                                ) {
+                                  return CustomTextField(
+                                    label: 'Usuario receptor',
+                                    hint: 'Buscar por nombre o num. empleado',
+                                    controller: controller,
+                                    focusNode: focusNode,
+                                    prefixIcon: Icons.person_outline,
+                                    onChanged: (value) {
+                                      if (value.isEmpty) {
+                                        setState(() => _selectedUserId = null);
+                                      }
+                                    },
+                                  );
                                 },
-                              );
-                            },
                           ),
                           const SizedBox(height: 16),
                           LayoutBuilder(
@@ -699,7 +759,7 @@ class _GlpiNewReceiptScreenState extends State<GlpiNewReceiptScreen> {
                             prefixIcon: Icons.search,
                             suffixIcon: Icons.qr_code_scanner,
                             onSuffixIconPressed: _scanAssetQr,
-                            onChanged: (_) => setState(() {}),
+                            onChanged: (_) => _onSearchChanged(),
                           ),
                           const SizedBox(height: 16),
                           if (_selectedAssets.isNotEmpty)
@@ -742,12 +802,17 @@ class _GlpiNewReceiptScreenState extends State<GlpiNewReceiptScreen> {
                                       final asset = filteredAssets[index];
                                       final selected = _selectedAssetKeys
                                           .contains(asset.assetKey);
-                                      final isAssigned = asset.ownerId != null && asset.ownerId != 0;
-                                      final subtitleLines = [
-                                        asset.typeLabel,
-                                        asset.inventoryNumber,
-                                        asset.serial,
-                                      ].where((item) => item.isNotEmpty).toList();
+                                      final isAssigned =
+                                          asset.ownerId != null &&
+                                          asset.ownerId != 0;
+                                      final subtitleLines =
+                                          [
+                                                asset.typeLabel,
+                                                asset.inventoryNumber,
+                                                asset.serial,
+                                              ]
+                                              .where((item) => item.isNotEmpty)
+                                              .toList();
 
                                       return CheckboxListTile(
                                         value: selected,
@@ -757,12 +822,17 @@ class _GlpiNewReceiptScreenState extends State<GlpiNewReceiptScreen> {
                                         title: Text(
                                           asset.name,
                                           style: TextStyle(
-                                            color: isAssigned ? Colors.grey : null,
-                                            decoration: isAssigned ? TextDecoration.lineThrough : null,
+                                            color: isAssigned
+                                                ? Colors.grey
+                                                : null,
+                                            decoration: isAssigned
+                                                ? TextDecoration.lineThrough
+                                                : null,
                                           ),
                                         ),
                                         subtitle: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
                                           children: [
                                             Text(subtitleLines.join(' | ')),
                                             if (isAssigned)
@@ -776,19 +846,21 @@ class _GlpiNewReceiptScreenState extends State<GlpiNewReceiptScreen> {
                                               ),
                                           ],
                                         ),
-                                        onChanged: isAssigned ? null : (value) {
-                                          setState(() {
-                                            if (value == true) {
-                                              _selectedAssetKeys.add(
-                                                asset.assetKey,
-                                              );
-                                            } else {
-                                              _selectedAssetKeys.remove(
-                                                asset.assetKey,
-                                              );
-                                            }
-                                          });
-                                        },
+                                        onChanged: isAssigned
+                                            ? null
+                                            : (value) {
+                                                setState(() {
+                                                  if (value == true) {
+                                                    _selectedAssetKeys.add(
+                                                      asset.assetKey,
+                                                    );
+                                                  } else {
+                                                    _selectedAssetKeys.remove(
+                                                      asset.assetKey,
+                                                    );
+                                                  }
+                                                });
+                                              },
                                       );
                                     },
                                   ),

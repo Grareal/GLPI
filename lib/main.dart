@@ -3,12 +3,12 @@ import 'package:flutter/material.dart';
 import 'routes/app_routes.dart';
 import 'services/index.dart';
 import 'themes/app_theme.dart';
-import 'widgets/index.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await ThemeService.instance.loadThemeMode();
-  await PerformanceService.instance.load();
+  await GlpiInventoryRepository.instance.init();
+  await GlpiOfflineRepository.instance.init();
   runApp(const MyApp());
 }
 
@@ -28,8 +28,6 @@ class MyApp extends StatelessWidget {
           initialRoute: AppRoutes.splash,
           onGenerateRoute: AppRoutes.generateRoute,
           debugShowCheckedModeBanner: false,
-          builder: (context, child) =>
-              FpsOverlay(child: child ?? const SizedBox.shrink()),
         );
       },
     );
