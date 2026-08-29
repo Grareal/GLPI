@@ -1,0 +1,95 @@
+﻿{
+    "CompletedAt":  "2026-08-27T22:46:15.3559607-06:00",
+    "ComputerName":  "NUV01WINAPINT01",
+    "Success":  true,
+    "RestartNeeded":  "No",
+    "Features":  [
+                     {
+                         "Name":  "Web-Server",
+                         "Installed":  true
+                     },
+                     {
+                         "Name":  "Web-WebServer",
+                         "Installed":  true
+                     },
+                     {
+                         "Name":  "Web-Common-Http",
+                         "Installed":  true
+                     },
+                     {
+                         "Name":  "Web-Default-Doc",
+                         "Installed":  true
+                     },
+                     {
+                         "Name":  "Web-Http-Errors",
+                         "Installed":  true
+                     },
+                     {
+                         "Name":  "Web-Static-Content",
+                         "Installed":  true
+                     },
+                     {
+                         "Name":  "Web-Health",
+                         "Installed":  true
+                     },
+                     {
+                         "Name":  "Web-Http-Logging",
+                         "Installed":  true
+                     },
+                     {
+                         "Name":  "Web-Request-Monitor",
+                         "Installed":  true
+                     },
+                     {
+                         "Name":  "Web-Performance",
+                         "Installed":  true
+                     },
+                     {
+                         "Name":  "Web-Stat-Compression",
+                         "Installed":  true
+                     },
+                     {
+                         "Name":  "Web-Dyn-Compression",
+                         "Installed":  true
+                     },
+                     {
+                         "Name":  "Web-Security",
+                         "Installed":  true
+                     },
+                     {
+                         "Name":  "Web-Filtering",
+                         "Installed":  true
+                     },
+                     {
+                         "Name":  "Web-App-Dev",
+                         "Installed":  true
+                     },
+                     {
+                         "Name":  "Web-CGI",
+                         "Installed":  true
+                     },
+                     {
+                         "Name":  "Web-Mgmt-Tools",
+                         "Installed":  true
+                     },
+                     {
+                         "Name":  "Web-Mgmt-Console",
+                         "Installed":  true
+                     }
+                 ],
+    "Paths":  [
+                  "C:\\InventoryFrontDeploy",
+                  "C:\\InventoryFrontDeploy\\logs",
+                  "C:\\InventoryFrontDeploy\\downloads",
+                  "C:\\InventoryFrontDeploy\\packages",
+                  "C:\\InventoryFrontDeploy\\scripts",
+                  "C:\\inetpub\\glpi",
+                  "C:\\inetpub\\inventoryfront",
+                  "D:\\InventoryFrontData",
+                  "D:\\InventoryFrontData\\mariadb",
+                  "D:\\InventoryFrontData\\glpi-files",
+                  "D:\\InventoryFrontBackups"
+              ],
+    "DefaultWebSiteStopped":  true,
+    "Log":  "C:\\InventoryFrontDeploy\\logs\\02-install-iis-20260827-223857.log"
+}

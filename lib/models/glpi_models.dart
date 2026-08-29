@@ -1,4 +1,4 @@
-enum GlpiAuthMode { credentials, serviceToken, bootstrap }
+enum GlpiAuthMode { credentials, serviceToken }
 
 class GlpiConfig {
   const GlpiConfig({
@@ -12,11 +12,10 @@ class GlpiConfig {
 
   factory GlpiConfig.defaults() {
     return const GlpiConfig(
-      serverUrl: 'http://localhost:8081/apirest.php',
-      userToken: 'ljXhu2h2aJtTCTBuWwKVE6HIbWgn2yCw6yPsj5CV',
-      appToken: 'bT9kC9HWfYR5w98cIAfvyw4UERp7YvhmpPWKxGPZ',
-      alias: 'Administrador GLPI',
-      lastLoginName: 'glpi',
+      serverUrl: String.fromEnvironment('GLPI_BASE_URL'),
+      userToken: String.fromEnvironment('GLPI_USER_TOKEN'),
+      appToken: String.fromEnvironment('GLPI_APP_TOKEN'),
+      alias: 'GLPI',
     );
   }
 
@@ -72,6 +71,15 @@ class GlpiConfig {
       'lastLoginName': lastLoginName,
     };
   }
+
+  Map<String, dynamic> toNonSensitiveJson() {
+    return {
+      'serverUrl': serverUrl,
+      'alias': alias,
+      'entityId': entityId,
+      'lastLoginName': lastLoginName,
+    };
+  }
 }
 
 class GlpiSession {
@@ -109,8 +117,7 @@ class GlpiSession {
   final bool canManageUsers;
   final Map<String, dynamic> raw;
 
-  bool get isSuperAdmin =>
-      isBootstrap || profileName.toLowerCase().contains('super-admin');
+  bool get isSuperAdmin => profileName.toLowerCase().contains('super-admin');
 
   bool get isAdminLike =>
       isSuperAdmin ||
@@ -171,6 +178,15 @@ extension ReceiptStatusLabels on ReceiptStatus {
 }
 
 class InventoryAsset {
+  static const Set<String> classificationItemTypes = {
+    'Computer',
+    'Monitor',
+    'Printer',
+    'NetworkEquipment',
+    'Peripheral',
+    'Phone',
+  };
+
   const InventoryAsset({
     required this.id,
     required this.itemType,
@@ -295,6 +311,9 @@ class InventoryAsset {
   final Map<String, dynamic> raw;
 
   bool get supportsCrud => itemType == 'Computer';
+
+  bool get supportsClassificationUpdate =>
+      classificationItemTypes.contains(itemType);
 
   String get assetKey => '$itemType#$id';
 }
@@ -575,7 +594,12 @@ String _normalizeServerUrl(String value) {
   var normalized = value.trim();
   if (normalized.isEmpty) return normalized;
   if (!normalized.startsWith('http://') && !normalized.startsWith('https://')) {
-    normalized = 'http://$normalized';
+    final lower = normalized.toLowerCase();
+    final isLoopback =
+        lower.startsWith('localhost') ||
+        lower.startsWith('127.0.0.1') ||
+        lower.startsWith('[::1]');
+    normalized = '${isLoopback ? 'http' : 'https'}://$normalized';
   }
 
   return normalized;

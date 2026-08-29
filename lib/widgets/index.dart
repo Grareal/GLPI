@@ -1,6 +1,8 @@
 export 'animated_background.dart';
+export 'app_components.dart';
 export 'app_header_badge.dart';
 export 'app_hero_header.dart';
+export 'app_lookup_field.dart';
 export 'custom_button.dart';
 export 'custom_text_field.dart';
 export 'qr_scanner_dialog.dart';

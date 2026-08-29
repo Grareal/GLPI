@@ -5,6 +5,7 @@ import '../services/glpi_api_service.dart';
 import '../services/glpi_lookup_repository.dart';
 import '../services/glpi_users_repository.dart';
 import '../themes/app_colors.dart';
+import '../themes/app_tokens.dart';
 import '../widgets/index.dart';
 
 class GlpiNewUserScreen extends StatefulWidget {
@@ -109,7 +110,7 @@ class _GlpiNewUserScreenState extends State<GlpiNewUserScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(error.toString()),
+          content: Text(appUserSafeError(error.toString())),
           backgroundColor: AppColors.error,
         ),
       );
@@ -125,7 +126,7 @@ class _GlpiNewUserScreenState extends State<GlpiNewUserScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Nuevo usuario')),
       body: AnimatedBackground(
-        child: ListView(
+        child: AppPageList(
           padding: const EdgeInsets.all(16),
           children: [
             const AppHeroHeader(
@@ -140,7 +141,7 @@ class _GlpiNewUserScreenState extends State<GlpiNewUserScreen> {
                 padding: const EdgeInsets.all(18),
                 decoration: BoxDecoration(
                   color: AppColors.warning.withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(20),
+                  borderRadius: AppRadius.largeBorder,
                 ),
                 child: const Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -164,7 +165,7 @@ class _GlpiNewUserScreenState extends State<GlpiNewUserScreen> {
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
                   color: Theme.of(context).cardColor,
-                  borderRadius: BorderRadius.circular(24),
+                  borderRadius: AppRadius.largeBorder,
                 ),
                 child: Column(
                   children: [

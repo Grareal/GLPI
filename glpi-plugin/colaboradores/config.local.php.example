@@ -1,0 +1,9 @@
+<?php
+
+return [
+    'api_url' => 'http://127.0.0.1:5080',
+    'api_key' => 'CAMBIAR_POR_LA_LLAVE_REAL',
+    'timeout_seconds' => 15,
+    // Para desarrollo Flutter Web. En produccion conviene indicar origenes.
+    'allowed_origins' => ['*'],
+];

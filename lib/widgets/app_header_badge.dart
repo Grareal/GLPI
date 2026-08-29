@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../themes/app_colors.dart';
+import '../themes/app_tokens.dart';
 
 class AppHeaderBadge extends StatelessWidget {
   const AppHeaderBadge({super.key, required this.icon, required this.label});
@@ -10,39 +10,25 @@ class AppHeaderBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 38),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        decoration: BoxDecoration(
-          color: isDark
-              ? AppColors.primaryBlue.withValues(alpha: 0.18)
-              : AppColors.primaryBlue.withValues(alpha: 0.08),
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(
-            color: isDark
-                ? AppColors.primaryBlue.withValues(alpha: 0.24)
-                : AppColors.primaryBlue.withValues(alpha: 0.12),
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Icon(icon, size: 16, color: AppColors.primaryBlue),
-            const SizedBox(width: 8),
-            Text(
-              label,
-              style: const TextStyle(
-                color: AppColors.primaryBlue,
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
-        ),
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      constraints: const BoxConstraints(minHeight: 36),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.sm,
+        vertical: AppSpacing.xs,
+      ),
+      decoration: BoxDecoration(
+        color: scheme.surface,
+        borderRadius: AppRadius.smallBorder,
+        border: Border.all(color: scheme.outlineVariant),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: AppSizes.iconSmall, color: scheme.primary),
+          const SizedBox(width: AppSpacing.xs),
+          Text(label, style: Theme.of(context).textTheme.labelMedium),
+        ],
       ),
     );
   }
@@ -52,8 +38,8 @@ class AppHeaderBadgeWrap extends StatelessWidget {
   const AppHeaderBadgeWrap({
     super.key,
     required this.children,
-    this.spacing = 10,
-    this.runSpacing = 10,
+    this.spacing = AppSpacing.xs,
+    this.runSpacing = AppSpacing.xs,
   });
 
   final List<Widget> children;
@@ -61,17 +47,8 @@ class AppHeaderBadgeWrap extends StatelessWidget {
   final double runSpacing;
 
   @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: double.infinity,
-      child: Wrap(
-        alignment: WrapAlignment.center,
-        runAlignment: WrapAlignment.center,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: spacing,
-        runSpacing: runSpacing,
-        children: children,
-      ),
-    );
-  }
+  Widget build(BuildContext context) => SizedBox(
+    width: double.infinity,
+    child: Wrap(spacing: spacing, runSpacing: runSpacing, children: children),
+  );
 }

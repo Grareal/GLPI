@@ -2,9 +2,15 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:uuid/uuid.dart';
 
 import '../database/app_database.dart';
+import 'drift_receipt_sync_store.dart';
 import 'glpi_api_service.dart';
+import 'glpi_receipt_sync_gateway.dart';
+import 'performance_metrics.dart';
+import 'receipt_sync_engine.dart';
+import 'receipt_sync_models.dart';
 
 enum OfflineActionType { createResguardo, updateAssetOwner, syncInventory }
 
@@ -28,8 +34,21 @@ class OfflineAction {
   final String? lastError;
 }
 
+class SyncBatchResult {
+  const SyncBatchResult({required this.total, required this.succeeded});
+
+  final int total;
+  final int succeeded;
+}
+
 class GlpiOfflineRepository {
-  GlpiOfflineRepository._();
+  GlpiOfflineRepository._() {
+    _receiptStore = DriftReceiptSyncStore(database: _database);
+    _receiptSyncEngine = ReceiptSyncEngine(
+      store: _receiptStore,
+      gateway: GlpiReceiptSyncGateway(),
+    );
+  }
 
   static final GlpiOfflineRepository instance = GlpiOfflineRepository._();
 
@@ -38,13 +57,17 @@ class GlpiOfflineRepository {
   static const String _modeKey = 'glpi_is_offline_mode';
 
   final AppDatabase _database = AppDatabase.instance;
+  late final DriftReceiptSyncStore _receiptStore;
+  late final ReceiptSyncEngine _receiptSyncEngine;
   final ValueNotifier<List<OfflineAction>> pendingActions = ValueNotifier([]);
   final ValueNotifier<bool> isOfflineMode = ValueNotifier(false);
+  Future<SyncBatchResult>? _syncInFlight;
 
   Future<void> init() async {
     final preferences = await SharedPreferences.getInstance();
     isOfflineMode.value = preferences.getBool(_modeKey) ?? false;
     await _migrateLegacyQueueOnce(preferences);
+    await _database.recoverInterruptedActions();
     await loadActions();
   }
 
@@ -72,19 +95,138 @@ class GlpiOfflineRepository {
     }).toList();
   }
 
-  Future<void> queueAction(
+  Future<String> queueAction(
     OfflineActionType type,
     Map<String, dynamic> data, {
     String? idempotencyKey,
   }) async {
     final now = DateTime.now();
-    final id = now.microsecondsSinceEpoch.toString();
+    final id = const Uuid().v4();
     await _database.enqueueAction(
       id: id,
       idempotencyKey: idempotencyKey ?? '${type.name}:$id',
       actionType: type.index,
       payload: data,
       createdAt: now,
+    );
+    await loadActions();
+    return id;
+  }
+
+  Future<String> queueReceiptJob(ReceiptSyncJob job) async {
+    if (job.localUuid.isEmpty) {
+      throw ArgumentError.value(job.localUuid, 'localUuid', 'UUID requerido');
+    }
+    await _database.enqueueAction(
+      id: job.localUuid,
+      idempotencyKey: 'receipt:${job.localUuid}',
+      actionType: OfflineActionType.createResguardo.index,
+      payload: job.toJson(),
+      createdAt: job.createdAt,
+    );
+    await _receiptStore.save(job);
+    await loadActions();
+    return job.localUuid;
+  }
+
+  Future<ReceiptSyncJob> syncReceiptJob(
+    String localUuid, {
+    bool manualRetry = false,
+  }) async {
+    final result = await PerformanceMetrics.instance.withCorrelation(
+      localUuid,
+      () => PerformanceMetrics.instance.measure(
+        'offline.sync.receipt',
+        () => _receiptSyncEngine.run(localUuid, ignoreBackoff: manualRetry),
+        endpoint: 'sqlite/offline_queue',
+      ),
+    );
+    if (result.stage == ReceiptSyncStage.completed &&
+        result.remoteTicketId != null) {
+      await _cacheCompletedReceipt(result);
+    }
+    await loadActions();
+    return result;
+  }
+
+  Future<ReceiptSyncJob?> loadReceiptJob(String localUuid) {
+    return _receiptStore.load(localUuid);
+  }
+
+  Future<ReceiptSyncJob> resolveReceiptReferences({
+    required String localUuid,
+    required int requesterUserId,
+    required Map<String, ({String itemType, int id})> assetMatches,
+  }) async {
+    final current = await _receiptStore.load(localUuid);
+    if (current == null) {
+      throw StateError('No existe el resguardo local solicitado.');
+    }
+    if (requesterUserId <= 0) {
+      throw ArgumentError.value(
+        requesterUserId,
+        'requesterUserId',
+        'Se requiere un usuario GLPI confirmado.',
+      );
+    }
+    final resolvedAssets = current.assets
+        .map((asset) {
+          if (!asset.pendingValidation && asset.id > 0) return asset;
+          final match = assetMatches[asset.key];
+          if (match == null || match.id <= 0) {
+            throw StateError('Falta resolver el activo ${asset.name}.');
+          }
+          return asset.reconciled(itemType: match.itemType, id: match.id);
+        })
+        .toList(growable: false);
+    final ticketInput = Map<String, dynamic>.from(current.ticketInput)
+      ..['users_id_recipient'] = requesterUserId;
+    final resolved = current.copyWith(
+      requesterUserId: requesterUserId,
+      assets: resolvedAssets,
+      ticketInput: ticketInput,
+      clearManualUser: true,
+      stage: ReceiptSyncStage.pending,
+      clearLastError: true,
+      clearNextRetryAt: true,
+      updatedAt: DateTime.now(),
+    );
+    await _receiptStore.save(resolved);
+    await loadActions();
+    return resolved;
+  }
+
+  Future<void> _cacheCompletedReceipt(ReceiptSyncJob job) {
+    return _database.upsertReceiptCache({
+      'id': job.localUuid,
+      'ticketId': job.remoteTicketId,
+      'code': job.code,
+      'requester': job.requesterName,
+      'requesterId': job.requesterUserId,
+      'description': job.ticketInput['content']?.toString() ?? '',
+      'assetLinks': job.assets
+          .map(
+            (asset) => {
+              'linkId': 0,
+              'assetId': asset.id,
+              'itemType': asset.itemType,
+              'typeLabel': asset.itemType,
+              'name': asset.name,
+              'serial': '',
+              'inventoryNumber': '',
+            },
+          )
+          .toList(growable: false),
+      'ticketStatus': job.ticketInput['status'] ?? 1,
+      'createdAt': job.fieldTimestamp.toIso8601String(),
+    });
+  }
+
+  Future<void> markReceiptEmailSent(String localUuid) async {
+    final job = await _receiptStore.load(localUuid);
+    if (job == null) return;
+    await _receiptStore.save(
+      job.copyWith(emailSent: true, updatedAt: DateTime.now()),
     );
     await loadActions();
   }
@@ -100,26 +242,54 @@ class GlpiOfflineRepository {
   }
 
   Future<void> syncPendingActions(BuildContext context) async {
+    final result = await syncPendingActionsSilently();
+    if (!context.mounted) return;
+    if (result.total == 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('No hay acciones pendientes por sincronizar.'),
+        ),
+      );
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'Sincronización completada: ${result.succeeded} de ${result.total} exitosas.',
+        ),
+        backgroundColor: result.succeeded == result.total
+            ? Colors.green
+            : Colors.orange,
+        duration: const Duration(seconds: 4),
+      ),
+    );
+  }
+
+  Future<SyncBatchResult> syncPendingActionsSilently() {
+    final running = _syncInFlight;
+    if (running != null) return running;
+    final future = _syncPendingActionsInternal();
+    _syncInFlight = future;
+    return future.whenComplete(() => _syncInFlight = null);
+  }
+
+  Future<SyncBatchResult> _syncPendingActionsInternal() async {
+    return PerformanceMetrics.instance.measure(
+      'offline.sync.batch',
+      _syncPendingActionsMeasured,
+      endpoint: 'sqlite/offline_queue',
+    );
+  }
+
+  Future<SyncBatchResult> _syncPendingActionsMeasured() async {
     await loadActions();
     final actions = List<OfflineAction>.from(pendingActions.value);
     if (actions.isEmpty) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('No hay acciones pendientes por sincronizar.'),
-          ),
-        );
-      }
-      return;
+      return const SyncBatchResult(total: 0, succeeded: 0);
     }
 
     final total = actions.length;
     var successCount = 0;
-    if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Sincronizando $total acciones con GLPI...')),
-      );
-    }
 
     // Process independent actions in parallel, dependent ones serially
     final batches = <List<OfflineAction>>[];
@@ -129,7 +299,8 @@ class GlpiOfflineRepository {
         batches.add([action]);
       } else {
         // updateAssetOwner actions can be batched
-        if (batches.isEmpty || batches.last.first.type == OfflineActionType.createResguardo) {
+        if (batches.isEmpty ||
+            batches.last.first.type == OfflineActionType.createResguardo) {
           batches.add([action]);
         } else {
           batches.last.add(action);
@@ -138,31 +309,30 @@ class GlpiOfflineRepository {
     }
 
     for (final batch in batches) {
-      await Future.wait(batch.map((action) async {
-        try {
-          await _database.markActionRunning(action.id);
-          await _execute(action);
-          await _database.deleteAction(action.id);
-          successCount++;
-        } catch (error, stackTrace) {
-          await _database.markActionFailed(action.id, error);
-          debugPrint('Error sincronizando ${action.id}: $error\n$stackTrace');
-        }
-      }));
-    }
-    await loadActions();
-
-    if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Sincronización completada: $successCount de $total exitosas.',
-          ),
-          backgroundColor: successCount == total ? Colors.green : Colors.orange,
-          duration: const Duration(seconds: 4),
-        ),
+      await Future.wait(
+        batch.map((action) async {
+          try {
+            if (action.type == OfflineActionType.createResguardo &&
+                action.data['localUuid'] != null) {
+              final result = await syncReceiptJob(action.id);
+              if (result.stage == ReceiptSyncStage.completed) {
+                successCount++;
+              }
+              return;
+            }
+            await _database.markActionRunning(action.id);
+            await _execute(action);
+            await _database.deleteAction(action.id);
+            successCount++;
+          } catch (error, stackTrace) {
+            await _database.markActionFailed(action.id, error);
+            debugPrint('Error sincronizando ${action.id}: $error\n$stackTrace');
+          }
+        }),
       );
     }
+    await loadActions();
+    return SyncBatchResult(total: total, succeeded: successCount);
   }
 
   Future<void> _execute(OfflineAction action) async {

@@ -8,7 +8,12 @@ import '../services/office_smtp_config.dart';
 import '../services/receipt_email_service.dart';
 import '../services/theme_service.dart';
 import '../services/glpi_offline_repository.dart';
+import '../services/connectivity_sync_coordinator.dart';
+import '../services/sync_status_presenter.dart';
+import '../services/catalog_sync_service.dart';
+import '../services/last_login_service.dart';
 import '../themes/app_colors.dart';
+import '../themes/app_tokens.dart';
 import '../widgets/index.dart';
 
 class GlpiSettingsScreen extends StatefulWidget {
@@ -61,6 +66,7 @@ class _GlpiSettingsScreenState extends State<GlpiSettingsScreen> {
         config.entityId;
     _loadEntities();
     _loadSmtpConfig();
+    CatalogSyncService.instance.loadState();
   }
 
   @override
@@ -122,7 +128,10 @@ class _GlpiSettingsScreenState extends State<GlpiSettingsScreen> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('$error'), backgroundColor: AppColors.error),
+        SnackBar(
+          content: Text(appUserSafeError(error.toString())),
+          backgroundColor: AppColors.error,
+        ),
       );
     } finally {
       if (mounted) setState(() => _savingSmtp = false);
@@ -149,7 +158,10 @@ class _GlpiSettingsScreenState extends State<GlpiSettingsScreen> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('$error'), backgroundColor: AppColors.error),
+        SnackBar(
+          content: Text(appUserSafeError(error.toString())),
+          backgroundColor: AppColors.error,
+        ),
       );
     } finally {
       if (mounted) setState(() => _testingSmtp = false);
@@ -181,7 +193,7 @@ class _GlpiSettingsScreenState extends State<GlpiSettingsScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Error cargando entidades: $error'),
+          content: Text(appUserSafeError(error.toString())),
           backgroundColor: AppColors.error,
         ),
       );
@@ -210,11 +222,7 @@ class _GlpiSettingsScreenState extends State<GlpiSettingsScreen> {
       await GlpiApiService.instance.saveConfig(nextConfig);
 
       if (currentSession != null) {
-        if (currentSession.isBootstrap) {
-          await GlpiApiService.instance.connectAsBootstrapAdmin(
-            serverUrl: nextConfig.serverUrl,
-          );
-        } else if (currentSession.authMode == GlpiAuthMode.serviceToken) {
+        if (currentSession.authMode == GlpiAuthMode.serviceToken) {
           await GlpiApiService.instance.connectWithServiceToken(
             nextConfig: nextConfig,
           );
@@ -240,7 +248,7 @@ class _GlpiSettingsScreenState extends State<GlpiSettingsScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(error.toString()),
+          content: Text(appUserSafeError(error.toString())),
           backgroundColor: AppColors.error,
         ),
       );
@@ -264,7 +272,7 @@ class _GlpiSettingsScreenState extends State<GlpiSettingsScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Configuracion')),
       body: AnimatedBackground(
-        child: ListView(
+        child: AppPageList(
           padding: const EdgeInsets.all(16),
           children: [
             AppHeroHeader(
@@ -278,10 +286,16 @@ class _GlpiSettingsScreenState extends State<GlpiSettingsScreen> {
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
                 color: Theme.of(context).cardColor,
-                borderRadius: BorderRadius.circular(24),
+                borderRadius: AppRadius.largeBorder,
               ),
               child: Column(
                 children: [
+                  const AppSectionHeader(
+                    title: 'Sesión actual',
+                    subtitle: 'Identidad, perfil y entidad de trabajo',
+                    icon: Icons.account_circle_outlined,
+                  ),
+                  const SizedBox(height: 20),
                   _ReadOnlyLine(
                     label: 'Modo de acceso',
                     value: _authLabel(session?.authMode),
@@ -296,6 +310,14 @@ class _GlpiSettingsScreenState extends State<GlpiSettingsScreen> {
                     label: 'Usuario actual',
                     value: session?.loginName ?? 'Sin sesion',
                   ),
+                  const SizedBox(height: 12),
+                  FutureBuilder<DateTime?>(
+                    future: const LastLoginService().read(),
+                    builder: (context, snapshot) => _ReadOnlyLine(
+                      label: 'Último login exitoso',
+                      value: snapshot.data?.toString() ?? 'No registrado',
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -304,10 +326,16 @@ class _GlpiSettingsScreenState extends State<GlpiSettingsScreen> {
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
                 color: Theme.of(context).cardColor,
-                borderRadius: BorderRadius.circular(24),
+                borderRadius: AppRadius.largeBorder,
               ),
               child: Column(
                 children: [
+                  const AppSectionHeader(
+                    title: 'Conexión GLPI',
+                    subtitle: 'Servidor y credenciales configuradas',
+                    icon: Icons.dns_outlined,
+                  ),
+                  const SizedBox(height: 20),
                   CustomTextField(
                     label: 'Servidor',
                     hint: 'http://192.168.0.19',
@@ -365,7 +393,7 @@ class _GlpiSettingsScreenState extends State<GlpiSettingsScreen> {
                           Expanded(
                             child: DropdownButtonFormField<int>(
                               isExpanded: true,
-                        value: _selectedEntityId,
+                              value: _selectedEntityId,
                               decoration: const InputDecoration(
                                 labelText: 'Cambiar entidad activa',
                                 prefixIcon: Icon(Icons.account_tree_outlined),
@@ -410,6 +438,14 @@ class _GlpiSettingsScreenState extends State<GlpiSettingsScreen> {
                       ),
                   ],
                   const SizedBox(height: 16),
+                  const Divider(),
+                  const SizedBox(height: 16),
+                  const AppSectionHeader(
+                    title: 'Apariencia y operación',
+                    subtitle: 'Preferencias locales de este dispositivo',
+                    icon: Icons.tune_outlined,
+                  ),
+                  const SizedBox(height: 8),
                   ValueListenableBuilder<ThemeMode>(
                     valueListenable: ThemeService.instance.themeMode,
                     builder: (context, mode, _) {
@@ -429,7 +465,7 @@ class _GlpiSettingsScreenState extends State<GlpiSettingsScreen> {
                       );
                     },
                   ),
-                  
+
                   ValueListenableBuilder<bool>(
                     valueListenable:
                         GlpiOfflineRepository.instance.isOfflineMode,
@@ -446,13 +482,17 @@ class _GlpiSettingsScreenState extends State<GlpiSettingsScreen> {
                           onChanged: (value) async {
                             await GlpiOfflineRepository.instance
                                 .toggleOfflineMode(value);
+                            if (!value) {
+                              await ConnectivitySyncCoordinator.instance
+                                  .recheck();
+                            }
                             if (mounted) {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
                                   content: Text(
                                     value
                                         ? 'Modo Offline activado. Los cambios se guardaran localmente.'
-                                        : 'Modo Online activado. Recuerda sincronizar tus pendientes.',
+                                        : 'Modo Online activado. Se revisaron los pendientes para sincronizarlos.',
                                   ),
                                   backgroundColor: value
                                       ? AppColors.primaryBlue
@@ -465,43 +505,189 @@ class _GlpiSettingsScreenState extends State<GlpiSettingsScreen> {
                       );
                     },
                   ),
+                  const SizedBox(height: 16),
+                  const Divider(),
+                  const SizedBox(height: 16),
+                  const AppSectionHeader(
+                    title: 'Sincronización',
+                    subtitle:
+                        'Pendientes, conectividad y catálogos disponibles',
+                    icon: Icons.sync_outlined,
+                  ),
+                  const SizedBox(height: 8),
                   ValueListenableBuilder<List<OfflineAction>>(
                     valueListenable:
                         GlpiOfflineRepository.instance.pendingActions,
                     builder: (context, actions, _) {
                       if (actions.isEmpty) return const SizedBox.shrink();
-                      return Padding(
-                        padding: const EdgeInsets.only(top: 8, bottom: 8),
-                        child: CustomButton(
-                          label: 'Sincronizar ${actions.length} pendientes',
-                          onPressed: () => GlpiOfflineRepository.instance
-                              .syncPendingActions(context),
-                          icon: Icons.cloud_upload_outlined,
-                          backgroundColor: Colors.orange,
+                      const presenter = SyncStatusPresenter();
+                      return Column(
+                        children: [
+                          for (final action in actions)
+                            Builder(
+                              builder: (context) {
+                                final status = presenter.fromAction(action);
+                                return ListTile(
+                                  contentPadding: EdgeInsets.zero,
+                                  leading: const Icon(
+                                    Icons.cloud_queue_outlined,
+                                  ),
+                                  title: Text(
+                                    action.data['code']?.toString() ??
+                                        action.id,
+                                  ),
+                                  subtitle: Text(
+                                    [
+                                      status.label,
+                                      if (status.lastAttempt != null)
+                                        'Último intento: ${status.lastAttempt!.toLocal()}',
+                                      if (status.nextRetry != null)
+                                        'Próximo retry: ${status.nextRetry!.toLocal()}',
+                                      if (status.safeError != null)
+                                        status.safeError!,
+                                    ].join('\n'),
+                                  ),
+                                  trailing:
+                                      action.data['stage'] ==
+                                          'PENDING_VALIDATION'
+                                      ? IconButton(
+                                          tooltip: 'Resolver conflicto',
+                                          onPressed: () =>
+                                              Navigator.of(context).pushNamed(
+                                                AppRoutes.reconcileReceipt,
+                                                arguments: action.id,
+                                              ),
+                                          icon: const Icon(
+                                            Icons.rule_folder_outlined,
+                                          ),
+                                        )
+                                      : status.canRetry
+                                      ? IconButton(
+                                          tooltip: 'Reintentar',
+                                          onPressed: () async {
+                                            await GlpiOfflineRepository.instance
+                                                .syncReceiptJob(
+                                                  action.id,
+                                                  manualRetry: true,
+                                                );
+                                          },
+                                          icon: const Icon(Icons.refresh),
+                                        )
+                                      : null,
+                                );
+                              },
+                            ),
+                          Padding(
+                            padding: const EdgeInsets.only(top: 8, bottom: 8),
+                            child: CustomButton(
+                              label: 'Sincronizar ${actions.length} pendientes',
+                              onPressed: () => GlpiOfflineRepository.instance
+                                  .syncPendingActions(context),
+                              icon: Icons.cloud_upload_outlined,
+                              backgroundColor: AppColors.warning,
+                            ),
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+                  ValueListenableBuilder<ConnectivitySyncState>(
+                    valueListenable: ConnectivitySyncCoordinator.instance.state,
+                    builder: (context, state, _) {
+                      final presentation = switch (state) {
+                        ConnectivitySyncState.offline => (
+                          'Offline',
+                          Icons.cloud_off_outlined,
+                          AppStatusTone.warning,
+                          'Sin red',
+                        ),
+                        ConnectivitySyncState.checkingGlpi => (
+                          'Verificando',
+                          Icons.wifi_find_outlined,
+                          AppStatusTone.primary,
+                          'Verificando GLPI…',
+                        ),
+                        ConnectivitySyncState.glpiUnavailable => (
+                          'No disponible',
+                          Icons.cloud_off_outlined,
+                          AppStatusTone.error,
+                          'Hay red, pero GLPI no responde',
+                        ),
+                        ConnectivitySyncState.online => (
+                          'Sincronizado',
+                          Icons.cloud_done_outlined,
+                          AppStatusTone.success,
+                          'GLPI disponible',
+                        ),
+                        ConnectivitySyncState.syncing => (
+                          'Sincronizando',
+                          Icons.sync_outlined,
+                          AppStatusTone.primary,
+                          'Sincronizando pendientes…',
+                        ),
+                        ConnectivitySyncState.error => (
+                          'Error',
+                          Icons.error_outline,
+                          AppStatusTone.error,
+                          'Error temporal de sincronización',
+                        ),
+                      };
+                      return ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: Icon(presentation.$2),
+                        title: const Text('Conectividad GLPI'),
+                        subtitle: Text(presentation.$4),
+                        trailing: AppStatusChip(
+                          label: presentation.$1,
+                          icon: presentation.$2,
+                          tone: presentation.$3,
                         ),
                       );
                     },
                   ),
-                  const SizedBox(height: 20),
-                  const Divider(),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.alternate_email_outlined,
-                        color: AppColors.primaryBlue,
-                      ),
-                      const SizedBox(width: 8),
-                      const Expanded(
-                        child: Text(
-                          'Correo SMTP',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w800,
+                  ValueListenableBuilder<CatalogSyncProgress>(
+                    valueListenable: CatalogSyncService.instance.progress,
+                    builder: (context, progress, _) => Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (progress.running)
+                          LinearProgressIndicator(
+                            value: progress.total == 0
+                                ? null
+                                : progress.completed / progress.total,
+                          ),
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: const Icon(Icons.category_outlined),
+                          title: const Text('Catálogos locales'),
+                          subtitle: Text(
+                            [
+                              if (progress.lastSuccessfulSync != null)
+                                'Última sincronización: ${progress.lastSuccessfulSync!.toLocal()}'
+                              else
+                                'Sin sincronización completa registrada',
+                              if (progress.errors.isNotEmpty)
+                                '${progress.errors.length} catálogo(s) con error',
+                            ].join('\n'),
+                          ),
+                          trailing: IconButton(
+                            tooltip: 'Sincronizar catálogos',
+                            onPressed: progress.running
+                                ? null
+                                : CatalogSyncService.instance.syncAll,
+                            icon: const Icon(Icons.sync),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  const Divider(),
+                  const SizedBox(height: 16),
+                  const AppSectionHeader(
+                    title: 'Correo SMTP',
+                    subtitle: 'Configuración del envío de resguardos',
+                    icon: Icons.alternate_email_outlined,
                   ),
                   const SizedBox(height: 16),
                   CustomTextField(
@@ -639,8 +825,6 @@ class _GlpiSettingsScreenState extends State<GlpiSettingsScreen> {
         return 'Credenciales';
       case GlpiAuthMode.serviceToken:
         return 'Servicio';
-      case GlpiAuthMode.bootstrap:
-        return 'Administrador';
       case null:
         return 'Sin sesion';
     }

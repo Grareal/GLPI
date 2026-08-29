@@ -1,13 +1,7 @@
 class ReceiptNotificationConfig {
   const ReceiptNotificationConfig({
-    this.requiredRecipients = const [
-      'jefe.ti@tuempresa.com',
-      'seguridad.informacion@tuempresa.com',
-      'jediazoficial@gmail.com'
-    ],
-    this.ccRecipients = const [
-      'capitalhumano@tuempresa.com',
-    ],
+    this.requiredRecipients = const [],
+    this.ccRecipients = const [],
     this.includeEmployeeCompanyEmail = true,
   });
 

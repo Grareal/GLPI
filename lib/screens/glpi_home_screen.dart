@@ -6,10 +6,12 @@ import '../routes/app_routes.dart';
 import '../services/glpi_api_service.dart';
 import '../services/glpi_auth_service.dart';
 import '../services/glpi_inventory_repository.dart';
+import '../services/glpi_offline_repository.dart';
 import '../services/glpi_tickets_repository.dart';
 import '../services/glpi_users_repository.dart';
 import '../services/legacy_api_service.dart';
 import '../themes/app_colors.dart';
+import '../themes/app_tokens.dart';
 import '../widgets/index.dart';
 
 class GlpiHomeScreen extends StatefulWidget {
@@ -34,451 +36,345 @@ class _GlpiHomeScreenState extends State<GlpiHomeScreen> {
   }
 
   Future<void> _loadDashboard() async {
-    // Intentar mostrar caché inmediatamente (no bloquea la UI)
     try {
-      final cachedUsers = await GlpiUsersRepository.instance.fetchUsers();
-      final cachedResguardos = await GlpiTicketsRepository.instance
-          .fetchResguardos();
-      if (!mounted) return;
-      setState(() {
-        _users = cachedUsers.length;
-        final resguardos = cachedResguardos.whereType<dynamic>().toList();
-        _resguardos = resguardos.length;
-        _overdueResguardos =
-            resguardos.where((item) => item.isOverdue == true).length;
-        _dueSoonResguardos =
-            resguardos.where((item) => item.isDueSoon == true).length;
-        _loading = false;
-      });
+      final results = await Future.wait<Object?>([
+        GlpiUsersRepository.instance.countUsers(),
+        GlpiTicketsRepository.instance.fetchResguardos(),
+      ]);
+      _applyDashboardResults(results);
     } catch (_) {
-      // Sin caché aún — mostrar loading mientras refresca
+      // The progressive refresh below keeps the page usable without cache.
     }
-
-    // Refrescar desde API en segundo plano (no bloquea)
     unawaited(_refreshInBackground());
+  }
+
+  void _applyDashboardResults(List<Object?> results) {
+    if (!mounted) return;
+    final records = (results[1] as List).whereType<dynamic>().toList();
+    setState(() {
+      _users = results[0] as int? ?? 0;
+      _resguardos = records.length;
+      _overdueResguardos = records
+          .where((item) => item.isOverdue == true)
+          .length;
+      _dueSoonResguardos = records
+          .where((item) => item.isDueSoon == true)
+          .length;
+      _loading = false;
+    });
   }
 
   Future<void> _refreshInBackground() async {
     try {
-      final results = await Future.wait([
-        GlpiUsersRepository.instance.fetchUsers(forceRefresh: true),
+      final results = await Future.wait<Object?>([
+        GlpiUsersRepository.instance.countUsers(),
         GlpiTicketsRepository.instance.fetchResguardos(forceRefresh: true),
       ]);
-      if (!mounted) return;
-      setState(() {
-        _users = (results[0] as List).length;
-        final resguardos = (results[1] as List).whereType<dynamic>().toList();
-        _resguardos = resguardos.length;
-        _overdueResguardos =
-            resguardos.where((item) => item.isOverdue == true).length;
-        _dueSoonResguardos =
-            resguardos.where((item) => item.isDueSoon == true).length;
-        _loading = false;
-      });
+      _applyDashboardResults(results);
     } catch (_) {
-      if (!mounted) return;
-      setState(() => _loading = false);
+      if (mounted) setState(() => _loading = false);
     }
   }
 
-  void _navigateTo(String route) async {
+  Future<void> _navigateTo(String route) async {
     final result = await Navigator.of(context).pushNamed(route);
-    if (result != null && mounted) {
-      _loadDashboard();
-    }
+    if (result != null && mounted) _loadDashboard();
   }
 
-  void _logout() {
-    showDialog(
+  Future<void> _confirmLogout() async {
+    final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Cerrar sesion'),
-        content: const Text('Estas seguro de que deseas cerrar sesion?'),
+        icon: const Icon(Icons.logout_outlined),
+        title: const Text('Cerrar sesión'),
+        content: const Text('¿Deseas cerrar la sesión actual?'),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => Navigator.pop(context, false),
             child: const Text('Cancelar'),
           ),
-          TextButton(
-            onPressed: () async {
-              Navigator.pop(context);
-              final navigator = Navigator.of(this.context);
-              await GlpiAuthService.instance.signOut();
-              navigator.pushReplacementNamed(AppRoutes.login);
-            },
-            child: const Text(
-              'Cerrar sesion',
-              style: TextStyle(color: AppColors.error),
-            ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Cerrar sesión'),
           ),
         ],
       ),
     );
+    if (confirmed != true || !mounted) return;
+    final navigator = Navigator.of(context);
+    await GlpiAuthService.instance.signOut();
+    navigator.pushReplacementNamed(AppRoutes.login);
   }
 
   @override
   Widget build(BuildContext context) {
-    final now = DateTime.now();
-    final dayOfWeek = _getDayOfWeek(now.weekday);
-    final monthName = _getMonthName(now.month);
     final session = GlpiApiService.instance.session.value;
-
     if (session == null) {
       Future.microtask(() {
-        if (!mounted) return;
-        Navigator.of(context).pushReplacementNamed(AppRoutes.login);
+        if (mounted) {
+          Navigator.of(this.context).pushReplacementNamed(AppRoutes.login);
+        }
       });
       return const Scaffold(body: SizedBox.shrink());
     }
 
-    final canManageUsers = session.canManageUsers || session.isSuperAdmin;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final desktop = constraints.maxWidth >= AppBreakpoints.medium;
+        final dashboard = _DashboardContent(
+          loading: _loading,
+          users: _users,
+          receipts: _resguardos,
+          overdue: _overdueResguardos,
+          dueSoon: _dueSoonResguardos,
+          displayName: session.displayName,
+          roleLabel: session.roleLabel,
+          entityName: session.activeEntityName,
+          canManageUsers: session.canManageUsers || session.isSuperAdmin,
+          onRefresh: _loadDashboard,
+          onNavigate: _navigateTo,
+        );
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Panel Principal'),
-        centerTitle: true,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            onPressed: _loadDashboard,
-            tooltip: 'Actualizar',
-          ),
-          IconButton(
-            icon: const Icon(Icons.logout),
-            onPressed: _logout,
-            tooltip: 'Cerrar sesion',
-          ),
-        ],
-      ),
-      body: AnimatedBackground(
-        child: SafeArea(
-          child: SingleChildScrollView(
-            physics: const BouncingScrollPhysics(),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Bienvenido de nuevo,',
-                                style: TextStyle(
-                                  color: Colors.white.withValues(alpha: 0.8),
-                                  fontSize: 14,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                session.displayName,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                session.roleLabel,
-                                style: TextStyle(
-                                  color: Colors.white.withValues(alpha: 0.82),
-                                  fontSize: 12,
-                                ),
-                              ),
-                            ],
-                          ),
-                          Container(
-                            width: 50,
-                            height: 50,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: Colors.white.withValues(alpha: 0.2),
-                              border: Border.all(
-                                color: Colors.white.withValues(alpha: 0.3),
-                                width: 2,
-                              ),
-                            ),
-                            child: const Icon(
-                              Icons.person,
-                              color: Colors.white,
-                              size: 24,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 20),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 12,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.2),
-                            width: 1,
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              '$dayOfWeek, $monthName ${now.day}',
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                            Row(
-                              children: [
-                                Text(
-                                  session.activeEntityName,
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                const Icon(
-                                  Icons.calendar_today,
-                                  color: Colors.white,
-                                  size: 14,
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
+        return Scaffold(
+          appBar: desktop
+              ? null
+              : AppBar(
+                  title: const Text('InventoryFront'),
+                  actions: [
+                    IconButton(
+                      onPressed: () => _navigateTo(AppRoutes.globalSearch),
+                      icon: const Icon(Icons.search),
+                      tooltip: 'Búsqueda global',
+                    ),
+                    IconButton(
+                      onPressed: _loadDashboard,
+                      icon: const Icon(Icons.refresh),
+                      tooltip: 'Actualizar',
+                    ),
+                  ],
+                ),
+          drawer: desktop
+              ? null
+              : Drawer(
+                  child: SafeArea(
+                    child: _HomeNavigation(
+                      displayName: session.displayName,
+                      roleLabel: session.roleLabel,
+                      onNavigate: (route) {
+                        Navigator.pop(context);
+                        _navigateTo(route);
+                      },
+                      onLogout: _confirmLogout,
+                    ),
                   ),
                 ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 40),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Opciones principales',
-                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
+          body: Row(
+            children: [
+              if (desktop)
+                SizedBox(
+                  width: AppSizes.sideNavigationWidth,
+                  child: _HomeNavigation(
+                    displayName: session.displayName,
+                    roleLabel: session.roleLabel,
+                    onNavigate: _navigateTo,
+                    onLogout: _confirmLogout,
+                  ),
+                ),
+              if (desktop) const VerticalDivider(width: 1),
+              Expanded(child: dashboard),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _DashboardContent extends StatelessWidget {
+  const _DashboardContent({
+    required this.loading,
+    required this.users,
+    required this.receipts,
+    required this.overdue,
+    required this.dueSoon,
+    required this.displayName,
+    required this.roleLabel,
+    required this.entityName,
+    required this.canManageUsers,
+    required this.onRefresh,
+    required this.onNavigate,
+  });
+
+  final bool loading;
+  final int users;
+  final int receipts;
+  final int overdue;
+  final int dueSoon;
+  final String displayName;
+  final String roleLabel;
+  final String entityName;
+  final bool canManageUsers;
+  final VoidCallback onRefresh;
+  final ValueChanged<String> onNavigate;
+
+  @override
+  Widget build(BuildContext context) {
+    return RefreshIndicator(
+      onRefresh: () async => onRefresh(),
+      child: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        child: AppResponsiveContent(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              AppHeroHeader(
+                title: 'Centro operativo',
+                subtitle:
+                    'Hola, $displayName. Consulta el estado de $entityName y continúa tus tareas.',
+                icon: Icons.space_dashboard_outlined,
+                actions: [
+                  FilledButton.icon(
+                    onPressed: () => onNavigate(AppRoutes.newReceipt),
+                    icon: const Icon(Icons.add),
+                    label: const Text('Nuevo resguardo'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              const AppSectionHeader(
+                title: 'Resumen',
+                subtitle: 'Información disponible en esta sesión',
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              ValueListenableBuilder<int>(
+                valueListenable: GlpiInventoryRepository.instance.totalAssets,
+                builder: (context, assets, _) {
+                  return ValueListenableBuilder(
+                    valueListenable:
+                        GlpiOfflineRepository.instance.pendingActions,
+                    builder: (context, pending, _) {
+                      final metrics = [
+                        AppMetricCard(
+                          label: 'Activos',
+                          value: assets == 0 ? '—' : '$assets',
+                          icon: Icons.inventory_2_outlined,
+                          onTap: () => onNavigate(AppRoutes.inventory),
                         ),
-                      ),
-                      const SizedBox(height: 16),
-                      Wrap(
-                        spacing: 10,
-                        runSpacing: 10,
-                        children: [
-                          ValueListenableBuilder<int>(
-                            valueListenable:
-                                GlpiInventoryRepository.instance.totalAssets,
-                            builder: (context, count, _) {
-                              return AppHeaderBadge(
-                                icon: Icons.inventory_2_outlined,
-                                label: count == 0
-                                    ? 'Cargando...'
-                                    : '$count activos',
-                              );
-                            },
-                          ),
-                          AppHeaderBadge(
-                            icon: Icons.group_outlined,
-                            label: _loading ? '...' : '$_users usuarios',
-                          ),
-                          AppHeaderBadge(
-                            icon: Icons.assignment_outlined,
-                            label: _loading ? '...' : '$_resguardos resguardos',
-                          ),
-                          AppHeaderBadge(
-                            icon: Icons.warning_amber_outlined,
-                            label: _loading
-                                ? '...'
-                                : '$_overdueResguardos vencidos',
-                          ),
-                          AppHeaderBadge(
-                            icon: Icons.event_available_outlined,
-                            label: _loading
-                                ? '...'
-                                : '$_dueSoonResguardos por vencer',
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 20),
-                      GridView.count(
-                        crossAxisCount: 2,
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        mainAxisSpacing: 16,
-                        crossAxisSpacing: 16,
-                        children: [
-                          AnimatedMenuItem(
-                            title: 'Nuevo Resguardo',
-                            subtitle: 'Crear una nueva asignacion',
-                            icon: Icons.receipt_long,
-                            iconColor: Colors.white,
-                            backgroundColor: const Color(0xFF26C6DA),
-                            onTap: () => _navigateTo(AppRoutes.newReceipt),
-                          ),
-                          AnimatedMenuItem(
-                            title: 'Usuarios',
-                            subtitle: 'Gestionar usuarios',
-                            icon: Icons.group,
-                            iconColor: Colors.white,
-                            backgroundColor: const Color(0xFFF59E42),
-                            onTap: () => _navigateTo(AppRoutes.users),
-                          ),
-                          AnimatedMenuItem(
-                            title: 'Resguardos',
-                            subtitle: 'Ver todos los registros',
-                            icon: Icons.storage,
-                            iconColor: Colors.white,
-                            backgroundColor: const Color(0xFF2C3E50),
-                            onTap: () => _navigateTo(AppRoutes.receipts),
-                          ),
-                          AnimatedMenuItem(
-                            title: 'Nuevo Usuario',
-                            subtitle: canManageUsers
-                                ? 'Agregar usuario'
-                                : 'Acceso restringido',
-                            icon: Icons.person_add,
-                            iconColor: Colors.white,
-                            backgroundColor: const Color(0xFF3D5A80),
-                            onTap: () => _navigateTo(AppRoutes.newUser),
-                          ),
-                          AnimatedMenuItem(
-                            title: 'Inventario',
-                            subtitle: 'Gestionar inventario',
-                            icon: Icons.inventory_2,
-                            iconColor: Colors.white,
-                            backgroundColor: const Color(0xFF5E7B8C),
-                            onTap: () => _navigateTo(AppRoutes.inventory),
-                          ),
-                          AnimatedMenuItem(
-                            title: 'Historial',
-                            subtitle: 'Ver actividades',
-                            icon: Icons.history,
-                            iconColor: Colors.white,
-                            backgroundColor: const Color(0xFF7B68A6),
-                            onTap: () => _navigateTo(AppRoutes.history),
-                          ),
-                          AnimatedMenuItem(
-                            title: 'Configuracion',
-                            subtitle: 'Preferencias',
-                            icon: Icons.settings,
-                            iconColor: Colors.white,
-                            backgroundColor: const Color(0xFF1D3557),
-                            onTap: () => _navigateTo(AppRoutes.appSettings),
-                          ),
-                          AnimatedMenuItem(
-                            title: 'Legacy ICS',
-                            subtitle: 'Datos historicos',
-                            icon: Icons.cloud_outlined,
-                            iconColor: Colors.white,
-                            backgroundColor: const Color(0xFF6B4C3B),
-                            onTap: () => _navigateTo(AppRoutes.legacyHome),
-                          ),
-                        ],
+                        AppMetricCard(
+                          label: 'Usuarios',
+                          value: loading ? '—' : '$users',
+                          icon: Icons.people_outline,
+                          onTap: () => onNavigate(AppRoutes.users),
+                        ),
+                        AppMetricCard(
+                          label: 'Resguardos',
+                          value: loading ? '—' : '$receipts',
+                          icon: Icons.assignment_outlined,
+                          onTap: () => onNavigate(AppRoutes.receipts),
+                        ),
+                        AppMetricCard(
+                          label: 'Pendientes de sincronización',
+                          value: '${pending.length}',
+                          icon: Icons.cloud_upload_outlined,
+                          tone: pending.isEmpty
+                              ? AppStatusTone.success
+                              : AppStatusTone.warning,
+                          onTap: () => onNavigate(AppRoutes.appSettings),
+                        ),
+                      ];
+                      return _ResponsiveGrid(
+                        minItemWidth: 220,
+                        childAspectRatio: 2.35,
+                        children: metrics,
+                      );
+                    },
+                  );
+                },
+              ),
+              if (!loading && (overdue > 0 || dueSoon > 0)) ...[
+                const SizedBox(height: AppSpacing.md),
+                AppCard(
+                  onTap: () => onNavigate(AppRoutes.receipts),
+                  child: Wrap(
+                    spacing: AppSpacing.lg,
+                    runSpacing: AppSpacing.sm,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      const Icon(Icons.schedule_outlined),
+                      if (overdue > 0)
+                        AppStatusChip(
+                          label: '$overdue vencidos',
+                          icon: Icons.error_outline,
+                          tone: AppStatusTone.error,
+                        ),
+                      if (dueSoon > 0)
+                        AppStatusChip(
+                          label: '$dueSoon por vencer',
+                          icon: Icons.warning_amber_outlined,
+                          tone: AppStatusTone.warning,
+                        ),
+                      Text(
+                        'Revisar resguardos',
+                        style: Theme.of(context).textTheme.labelLarge,
                       ),
                     ],
                   ),
                 ),
               ],
-            ),
-          ),
-        ),
-      ),
-      drawer: Drawer(
-        child: Container(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [AppColors.primaryBlue, AppColors.secondaryBlue],
-            ),
-          ),
-          child: ListView(
-            padding: EdgeInsets.zero,
-            children: [
-              DrawerHeader(
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [AppColors.primaryDark, AppColors.primaryBlue],
+              const SizedBox(height: AppSpacing.xl),
+              AppSectionHeader(
+                title: 'Módulos',
+                subtitle: roleLabel,
+                trailing: IconButton(
+                  onPressed: onRefresh,
+                  icon: const Icon(Icons.refresh),
+                  tooltip: 'Actualizar dashboard',
+                ),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              _ResponsiveGrid(
+                minItemWidth: 270,
+                childAspectRatio: 2.8,
+                children: [
+                  AnimatedMenuItem(
+                    title: 'Activos',
+                    subtitle: 'Consultar y gestionar inventario',
+                    icon: Icons.inventory_2_outlined,
+                    onTap: () => onNavigate(AppRoutes.inventory),
                   ),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    Container(
-                      width: 60,
-                      height: 60,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: Colors.white.withValues(alpha: 0.2),
-                        border: Border.all(color: Colors.white, width: 2),
-                      ),
-                      child: const Icon(
-                        Icons.person,
-                        color: Colors.white,
-                        size: 32,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      session.displayName,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      session.roleLabel,
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.8),
-                        fontSize: 12,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              _DrawerItem(
-                icon: Icons.home,
-                title: 'Inicio',
-                onTap: () => Navigator.pop(context),
-              ),
-              _DrawerItem(
-                icon: Icons.settings,
-                title: 'Configuracion',
-                onTap: () => _navigateTo(AppRoutes.appSettings),
-              ),
-              _DrawerItem(
-                icon: Icons.cloud_outlined,
-                title: 'Legacy ICS',
-                onTap: () => _navigateTo(AppRoutes.legacyHome),
-              ),
-              const Divider(color: Colors.white24, height: 20),
-              _DrawerItem(
-                icon: Icons.logout,
-                title: 'Cerrar sesion',
-                onTap: () async {
-                  final navigator = Navigator.of(context);
-                  await GlpiAuthService.instance.signOut();
-                  navigator.pushReplacementNamed(AppRoutes.login);
-                },
+                  AnimatedMenuItem(
+                    title: 'Usuarios',
+                    subtitle: 'Directorio y perfiles de GLPI',
+                    icon: Icons.people_outline,
+                    onTap: () => onNavigate(AppRoutes.users),
+                  ),
+                  AnimatedMenuItem(
+                    title: 'Resguardos',
+                    subtitle: 'Asignaciones y documentos',
+                    icon: Icons.assignment_outlined,
+                    onTap: () => onNavigate(AppRoutes.receipts),
+                  ),
+                  AnimatedMenuItem(
+                    title: 'Historial',
+                    subtitle: 'Actividad y movimientos recientes',
+                    icon: Icons.history_outlined,
+                    onTap: () => onNavigate(AppRoutes.history),
+                  ),
+                  AnimatedMenuItem(
+                    title: 'Configuración',
+                    subtitle: 'Sesión, sincronización y preferencias',
+                    icon: Icons.settings_outlined,
+                    onTap: () => onNavigate(AppRoutes.appSettings),
+                  ),
+                  AnimatedMenuItem(
+                    title: 'Nuevo usuario',
+                    subtitle: canManageUsers
+                        ? 'Registrar usuario'
+                        : 'Acceso restringido',
+                    icon: Icons.person_add_alt_outlined,
+                    onTap: () => onNavigate(AppRoutes.newUser),
+                  ),
+                ],
               ),
             ],
           ),
@@ -486,54 +382,223 @@ class _GlpiHomeScreenState extends State<GlpiHomeScreen> {
       ),
     );
   }
-
-  String _getDayOfWeek(int weekday) {
-    const days = ['Lun', 'Mar', 'Mie', 'Jue', 'Vie', 'Sab', 'Dom'];
-    return days[weekday - 1];
-  }
-
-  String _getMonthName(int month) {
-    const months = [
-      'Ene',
-      'Feb',
-      'Mar',
-      'Abr',
-      'May',
-      'Jun',
-      'Jul',
-      'Ago',
-      'Sep',
-      'Oct',
-      'Nov',
-      'Dic',
-    ];
-    return months[month - 1];
-  }
 }
 
-class _DrawerItem extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final VoidCallback onTap;
-
-  const _DrawerItem({
-    required this.icon,
-    required this.title,
-    required this.onTap,
+class _ResponsiveGrid extends StatelessWidget {
+  const _ResponsiveGrid({
+    required this.children,
+    required this.minItemWidth,
+    required this.childAspectRatio,
   });
+
+  final List<Widget> children;
+  final double minItemWidth;
+  final double childAspectRatio;
 
   @override
   Widget build(BuildContext context) {
-    return ListTile(
-      leading: Icon(icon, color: Colors.white.withValues(alpha: 0.8)),
-      title: Text(
-        title,
-        style: TextStyle(
-          color: Colors.white.withValues(alpha: 0.9),
-          fontWeight: FontWeight.w500,
-        ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final count = (constraints.maxWidth / minItemWidth).floor().clamp(1, 4);
+        return GridView.count(
+          crossAxisCount: count,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          mainAxisSpacing: AppSpacing.sm,
+          crossAxisSpacing: AppSpacing.sm,
+          childAspectRatio: childAspectRatio,
+          children: children,
+        );
+      },
+    );
+  }
+}
+
+class _HomeNavigation extends StatelessWidget {
+  const _HomeNavigation({
+    required this.displayName,
+    required this.roleLabel,
+    required this.onNavigate,
+    required this.onLogout,
+  });
+
+  final String displayName;
+  final String roleLabel;
+  final ValueChanged<String> onNavigate;
+  final VoidCallback onLogout;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      color: scheme.surface,
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  alignment: Alignment.center,
+                  decoration: const BoxDecoration(
+                    color: AppColors.primary,
+                    borderRadius: AppRadius.mediumBorder,
+                  ),
+                  child: const Icon(
+                    Icons.inventory_2_outlined,
+                    color: Colors.white,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'InventoryFront',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      Text(
+                        'Gestión de activos',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const Divider(),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.all(AppSpacing.sm),
+              children: [
+                _NavigationItem(
+                  icon: Icons.space_dashboard_outlined,
+                  label: 'Dashboard',
+                  selected: true,
+                  onTap: () {},
+                ),
+                _NavigationItem(
+                  icon: Icons.inventory_2_outlined,
+                  label: 'Activos',
+                  onTap: () => onNavigate(AppRoutes.inventory),
+                ),
+                _NavigationItem(
+                  icon: Icons.people_outline,
+                  label: 'Usuarios',
+                  onTap: () => onNavigate(AppRoutes.users),
+                ),
+                _NavigationItem(
+                  icon: Icons.assignment_outlined,
+                  label: 'Resguardos',
+                  onTap: () => onNavigate(AppRoutes.receipts),
+                ),
+                _NavigationItem(
+                  icon: Icons.history_outlined,
+                  label: 'Historial',
+                  onTap: () => onNavigate(AppRoutes.history),
+                ),
+                _NavigationItem(
+                  icon: Icons.sync_outlined,
+                  label: 'Sincronización',
+                  onTap: () => onNavigate(AppRoutes.appSettings),
+                ),
+                _NavigationItem(
+                  icon: Icons.settings_outlined,
+                  label: 'Configuración',
+                  onTap: () => onNavigate(AppRoutes.appSettings),
+                ),
+              ],
+            ),
+          ),
+          ValueListenableBuilder(
+            valueListenable: GlpiOfflineRepository.instance.pendingActions,
+            builder: (context, pending, _) => Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+              child: AppStatusChip(
+                label: pending.isEmpty
+                    ? 'Sincronizado'
+                    : '${pending.length} pendientes',
+                icon: pending.isEmpty
+                    ? Icons.cloud_done_outlined
+                    : Icons.cloud_upload_outlined,
+                tone: pending.isEmpty
+                    ? AppStatusTone.success
+                    : AppStatusTone.warning,
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          const Divider(),
+          ListTile(
+            leading: CircleAvatar(
+              backgroundColor: scheme.primaryContainer,
+              foregroundColor: scheme.primary,
+              child: Text(
+                displayName.isEmpty
+                    ? '?'
+                    : displayName.characters.first.toUpperCase(),
+              ),
+            ),
+            title: Text(
+              displayName,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            subtitle: Text(
+              roleLabel,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.sm,
+              0,
+              AppSpacing.sm,
+              AppSpacing.md,
+            ),
+            child: OutlinedButton.icon(
+              onPressed: onLogout,
+              icon: const Icon(Icons.logout_outlined),
+              label: const Text('Cerrar sesión'),
+            ),
+          ),
+        ],
       ),
-      onTap: onTap,
+    );
+  }
+}
+
+class _NavigationItem extends StatelessWidget {
+  const _NavigationItem({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.selected = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.xxs),
+      child: ListTile(
+        selected: selected,
+        selectedTileColor: scheme.primaryContainer,
+        selectedColor: scheme.primary,
+        leading: Icon(icon),
+        title: Text(label),
+        onTap: onTap,
+      ),
     );
   }
 }

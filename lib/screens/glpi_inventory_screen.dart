@@ -3,10 +3,12 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../models/glpi_models.dart';
+import '../routes/app_routes.dart';
 import '../services/glpi_api_service.dart';
 import '../services/glpi_inventory_repository.dart';
 import '../services/glpi_lookup_repository.dart';
 import '../themes/app_colors.dart';
+import '../themes/app_tokens.dart';
 import '../widgets/index.dart';
 
 const int _pageSize = 50;
@@ -26,6 +28,8 @@ class _GlpiInventoryScreenState extends State<GlpiInventoryScreen> {
   bool _loadingMore = false;
   String? _error;
   String _selectedCategory = 'Todos';
+  int _selectedLocationId = 0;
+  int _selectedStateId = 0;
   List<InventoryAsset> _assets = const [];
   List<String> _availableTypes = [];
   Timer? _searchDebounce;
@@ -33,7 +37,9 @@ class _GlpiInventoryScreenState extends State<GlpiInventoryScreen> {
   List<GlpiLookupValue> _models = const [];
   List<GlpiLookupValue> _locations = const [];
   List<GlpiLookupValue> _states = const [];
+  Map<String, String> _catalogErrors = const {};
   int _currentOffset = 0;
+  int _currentPage = 1;
   bool _hasMore = true;
   String _currentQuery = '';
 
@@ -70,6 +76,14 @@ class _GlpiInventoryScreenState extends State<GlpiInventoryScreen> {
   String get _currentItemType =>
       _selectedCategory == 'Todos' ? '' : _selectedCategory;
 
+  String _lookupName(List<GlpiLookupValue> values, int id) {
+    if (id == 0) return '';
+    for (final value in values) {
+      if (value.id == id) return value.name;
+    }
+    return '';
+  }
+
   Future<void> _loadInitialData() async {
     setState(() {
       _loading = true;
@@ -78,23 +92,17 @@ class _GlpiInventoryScreenState extends State<GlpiInventoryScreen> {
     });
 
     try {
-      final results = await Future.wait([
-        GlpiLookupRepository.instance.fetchManufacturers(),
-        GlpiLookupRepository.instance.fetchComputerModels(),
-        GlpiLookupRepository.instance.fetchLocations(),
-        GlpiLookupRepository.instance.fetchStates(),
-        GlpiInventoryRepository.instance.getDistinctTypes(),
-      ]);
-
+      unawaited(_loadCatalogData());
+      final repository = GlpiInventoryRepository.instance;
+      final availableTypes = await repository.getDistinctTypes();
+      final cached = await repository.queryAssets(limit: _pageSize);
       if (!mounted) return;
       setState(() {
-        _manufacturers = results[0] as List<GlpiLookupValue>;
-        _models = results[1] as List<GlpiLookupValue>;
-        _locations = results[2] as List<GlpiLookupValue>;
-        _states = results[3] as List<GlpiLookupValue>;
-        _availableTypes = results[4] as List<String>;
+        _availableTypes = availableTypes;
+        _assets = cached;
+        _currentOffset = cached.length;
+        _loading = cached.isEmpty;
       });
-
       await _search(pageSize: _pageSize);
     } catch (error) {
       if (!mounted) return;
@@ -105,28 +113,72 @@ class _GlpiInventoryScreenState extends State<GlpiInventoryScreen> {
     }
   }
 
+  Future<void> _loadCatalogData() async {
+    final catalogErrors = <String, String>{};
+
+    Future<List<GlpiLookupValue>> loadCatalog(
+      String itemType,
+      Future<List<GlpiLookupValue>> Function() loader,
+    ) async {
+      try {
+        return await loader();
+      } catch (error) {
+        catalogErrors[itemType] = error.toString();
+        return const <GlpiLookupValue>[];
+      }
+    }
+
+    final results = await Future.wait([
+      loadCatalog(
+        'Manufacturer',
+        GlpiLookupRepository.instance.fetchManufacturers,
+      ),
+      loadCatalog(
+        'ComputerModel',
+        GlpiLookupRepository.instance.fetchComputerModels,
+      ),
+      loadCatalog('Location', GlpiLookupRepository.instance.fetchLocations),
+      loadCatalog('State', GlpiLookupRepository.instance.fetchStates),
+    ]);
+
+    if (!mounted) return;
+    setState(() {
+      _manufacturers = results[0];
+      _models = results[1];
+      _locations = results[2];
+      _states = results[3];
+      _catalogErrors = catalogErrors;
+    });
+  }
+
   Future<void> _search({int pageSize = _pageSize}) async {
     _currentOffset = 0;
+    _currentPage = 1;
     _hasMore = true;
     try {
-      final results = await GlpiInventoryRepository.instance.queryAssets(
+      final result = await GlpiInventoryRepository.instance.fetchAssetsPage(
+        page: 1,
+        pageSize: pageSize,
         query: _currentQuery,
         itemType: _currentItemType.isEmpty ? null : _currentItemType,
-        limit: pageSize,
-        offset: 0,
+        stateId: _selectedStateId,
+        locationId: _selectedLocationId,
       );
       if (!mounted) return;
       setState(() {
-        _assets = results;
-        _currentOffset = results.length;
-        _hasMore = results.length >= pageSize;
+        _assets = result.items;
+        _availableTypes = result.types.isEmpty ? _availableTypes : result.types;
+        _currentOffset = result.items.length;
+        _currentPage = result.page;
+        _hasMore = result.hasMore;
         _loading = false;
         _loadingMore = false;
+        _error = null;
       });
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _error = error.toString();
+        if (_assets.isEmpty) _error = error.toString();
         _loading = false;
         _loadingMore = false;
       });
@@ -138,17 +190,20 @@ class _GlpiInventoryScreenState extends State<GlpiInventoryScreen> {
     setState(() => _loadingMore = true);
 
     try {
-      final results = await GlpiInventoryRepository.instance.queryAssets(
+      final result = await GlpiInventoryRepository.instance.fetchAssetsPage(
+        page: _currentPage + 1,
+        pageSize: _pageSize,
         query: _currentQuery,
         itemType: _currentItemType.isEmpty ? null : _currentItemType,
-        limit: _pageSize,
-        offset: _currentOffset,
+        stateId: _selectedStateId,
+        locationId: _selectedLocationId,
       );
       if (!mounted) return;
       setState(() {
-        _assets = [..._assets, ...results];
+        _assets = [..._assets, ...result.items];
         _currentOffset = _assets.length;
-        _hasMore = results.length >= _pageSize;
+        _currentPage = result.page;
+        _hasMore = result.hasMore;
         _loadingMore = false;
       });
     } catch (error) {
@@ -177,101 +232,7 @@ class _GlpiInventoryScreenState extends State<GlpiInventoryScreen> {
   }
 
   void _showAssetDetails(InventoryAsset asset) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (context) => Container(
-        height: MediaQuery.of(context).size.height * 0.85,
-        decoration: BoxDecoration(
-          color: Theme.of(context).scaffoldBackgroundColor,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        ),
-        child: Column(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                border: Border(
-                  bottom: BorderSide(
-                    color: Colors.white.withValues(alpha: 0.1),
-                  ),
-                ),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Detalles - ${asset.typeLabel}',
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.close),
-                    onPressed: () => Navigator.pop(context),
-                  ),
-                ],
-              ),
-            ),
-            Expanded(
-              child: ListView.separated(
-                padding: const EdgeInsets.all(20),
-                itemCount: asset.raw.keys.length,
-                separatorBuilder: (_, __) =>
-                    Divider(color: Colors.white.withValues(alpha: 0.05)),
-                itemBuilder: (context, index) {
-                  final key = asset.raw.keys.elementAt(index);
-                  final value = asset.raw[key];
-                  if (value == null ||
-                      value.toString().isEmpty ||
-                      value.toString() == 'null') {
-                    return const SizedBox.shrink();
-                  }
-                  return Container(
-                    margin: const EdgeInsets.only(bottom: 8),
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: AppColors.primaryBlue.withValues(alpha: 0.05),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
-                        color: AppColors.primaryBlue.withValues(alpha: 0.15),
-                      ),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          key.toUpperCase().replaceAll('_', ' '),
-                          style: const TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.primaryBlue,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          value.toString(),
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w500,
-                            color: Theme.of(
-                              context,
-                            ).textTheme.bodyMedium?.color,
-                          ),
-                        ),
-                      ],
-                    ),
-                  );
-                },
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
+    Navigator.of(context).pushNamed(AppRoutes.assetDetail, arguments: asset);
   }
 
   Future<void> _openEditor({InventoryAsset? asset}) async {
@@ -289,6 +250,22 @@ class _GlpiInventoryScreenState extends State<GlpiInventoryScreen> {
     int? selectedModelId = asset?.modelId == 0 ? null : asset?.modelId;
     int? selectedLocationId = asset?.locationId == 0 ? null : asset?.locationId;
     int? selectedStateId = asset?.statusId == 0 ? null : asset?.statusId;
+    var manufacturers = List<GlpiLookupValue>.of(_manufacturers);
+    var models = List<GlpiLookupValue>.of(_models);
+    var locations = List<GlpiLookupValue>.of(_locations);
+    var states = List<GlpiLookupValue>.of(_states);
+    final catalogErrors = Map<String, String>.of(_catalogErrors);
+
+    List<GlpiLookupValue> withCreated(
+      List<GlpiLookupValue> current,
+      GlpiLookupValue created,
+    ) {
+      final updated = <GlpiLookupValue>[
+        ...current.where((value) => value.id != created.id),
+        created,
+      ]..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+      return updated;
+    }
 
     final didSave = await showModalBottomSheet<bool>(
       context: context,
@@ -348,79 +325,105 @@ class _GlpiInventoryScreenState extends State<GlpiInventoryScreen> {
                       prefixIcon: Icons.numbers_outlined,
                     ),
                     const SizedBox(height: 14),
-                    DropdownButtonFormField<int>(
-                      initialValue: selectedManufacturerId,
-                      decoration: const InputDecoration(
-                        labelText: 'Marca / fabricante',
-                        prefixIcon: Icon(Icons.business_outlined),
+                    AppLookupField(
+                      label: 'Marca / fabricante',
+                      itemLabel: 'fabricante',
+                      icon: Icons.business_outlined,
+                      values: manufacturers,
+                      selectedId: selectedManufacturerId,
+                      catalogError: catalogErrors['Manufacturer'],
+                      onSelected: (value) => setSheetState(
+                        () => selectedManufacturerId = value?.id,
                       ),
-                      items: _manufacturers
-                          .map(
-                            (item) => DropdownMenuItem<int>(
-                              value: item.id,
-                              child: Text(item.name),
-                            ),
-                          )
-                          .toList(),
-                      onChanged: (value) {
-                        setSheetState(() => selectedManufacturerId = value);
+                      onCreate: (name) async {
+                        final created = await GlpiLookupRepository.instance
+                            .createLookupValue(
+                              itemType: 'Manufacturer',
+                              name: name,
+                            );
+                        setSheetState(() {
+                          manufacturers = withCreated(manufacturers, created);
+                          catalogErrors.remove('Manufacturer');
+                        });
+                        return created;
                       },
                     ),
                     const SizedBox(height: 14),
-                    DropdownButtonFormField<int>(
-                      initialValue: selectedModelId,
-                      decoration: const InputDecoration(
-                        labelText: 'Modelo',
-                        prefixIcon: Icon(Icons.memory_outlined),
-                      ),
-                      items: _models
-                          .map(
-                            (item) => DropdownMenuItem<int>(
-                              value: item.id,
-                              child: Text(item.name),
-                            ),
-                          )
-                          .toList(),
-                      onChanged: (value) {
-                        setSheetState(() => selectedModelId = value);
+                    AppLookupField(
+                      label: 'Modelo',
+                      itemLabel: 'modelo',
+                      icon: Icons.memory_outlined,
+                      values: models,
+                      selectedId: selectedModelId,
+                      catalogError: catalogErrors['ComputerModel'],
+                      onSelected: (value) =>
+                          setSheetState(() => selectedModelId = value?.id),
+                      onCreate: (name) async {
+                        final created = await GlpiLookupRepository.instance
+                            .createLookupValue(
+                              itemType: 'ComputerModel',
+                              name: name,
+                              extraInput: <String, dynamic>{
+                                'manufacturers_id': ?selectedManufacturerId,
+                              },
+                            );
+                        setSheetState(() {
+                          models = withCreated(models, created);
+                          catalogErrors.remove('ComputerModel');
+                        });
+                        return created;
                       },
                     ),
                     const SizedBox(height: 14),
-                    DropdownButtonFormField<int>(
-                      initialValue: selectedLocationId,
-                      decoration: const InputDecoration(
-                        labelText: 'Ubicacion',
-                        prefixIcon: Icon(Icons.location_on_outlined),
-                      ),
-                      items: _locations
-                          .map(
-                            (item) => DropdownMenuItem<int>(
-                              value: item.id,
-                              child: Text(item.name),
-                            ),
-                          )
-                          .toList(),
-                      onChanged: (value) {
-                        setSheetState(() => selectedLocationId = value);
+                    AppLookupField(
+                      label: 'Ubicación',
+                      itemLabel: 'ubicación',
+                      icon: Icons.location_on_outlined,
+                      values: locations,
+                      selectedId: selectedLocationId,
+                      catalogError: catalogErrors['Location'],
+                      onSelected: (value) =>
+                          setSheetState(() => selectedLocationId = value?.id),
+                      onCreate: (name) async {
+                        final entityId = GlpiApiService
+                            .instance
+                            .session
+                            .value
+                            ?.activeEntityId;
+                        final created = await GlpiLookupRepository.instance
+                            .createLookupValue(
+                              itemType: 'Location',
+                              name: name,
+                              extraInput: <String, dynamic>{
+                                'entities_id': entityId ?? 0,
+                                'is_recursive': 0,
+                              },
+                            );
+                        setSheetState(() {
+                          locations = withCreated(locations, created);
+                          catalogErrors.remove('Location');
+                        });
+                        return created;
                       },
                     ),
                     const SizedBox(height: 14),
-                    DropdownButtonFormField<int>(
-                      initialValue: selectedStateId,
-                      decoration: const InputDecoration(
-                        labelText: 'Estado del activo',
-                        prefixIcon: Icon(Icons.flag_outlined),
-                      ),
-                      items: _states
-                          .map(
-                            (item) => DropdownMenuItem<int>(
-                              value: item.id,
-                              child: Text(item.name),
-                            ),
-                          )
-                          .toList(),
-                      onChanged: (value) {
-                        setSheetState(() => selectedStateId = value);
+                    AppLookupField(
+                      label: 'Estado del activo',
+                      itemLabel: 'estado',
+                      icon: Icons.flag_outlined,
+                      values: states,
+                      selectedId: selectedStateId,
+                      catalogError: catalogErrors['State'],
+                      onSelected: (value) =>
+                          setSheetState(() => selectedStateId = value?.id),
+                      onCreate: (name) async {
+                        final created = await GlpiLookupRepository.instance
+                            .createLookupValue(itemType: 'State', name: name);
+                        setSheetState(() {
+                          states = withCreated(states, created);
+                          catalogErrors.remove('State');
+                        });
+                        return created;
                       },
                     ),
                     const SizedBox(height: 14),
@@ -460,9 +463,25 @@ class _GlpiInventoryScreenState extends State<GlpiInventoryScreen> {
                                             inventoryController.text,
                                         comment: commentController.text,
                                         manufacturerId: selectedManufacturerId,
+                                        manufacturerName: _lookupName(
+                                          manufacturers,
+                                          selectedManufacturerId ?? 0,
+                                        ),
                                         modelId: selectedModelId,
+                                        modelName: _lookupName(
+                                          models,
+                                          selectedModelId ?? 0,
+                                        ),
                                         locationId: selectedLocationId,
+                                        locationName: _lookupName(
+                                          locations,
+                                          selectedLocationId ?? 0,
+                                        ),
                                         statusId: selectedStateId,
+                                        statusName: _lookupName(
+                                          states,
+                                          selectedStateId ?? 0,
+                                        ),
                                       );
                                 } else {
                                   await GlpiInventoryRepository.instance
@@ -485,7 +504,9 @@ class _GlpiInventoryScreenState extends State<GlpiInventoryScreen> {
                                 if (!context.mounted) return;
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
-                                    content: Text(error.toString()),
+                                    content: Text(
+                                      appUserSafeError(error.toString()),
+                                    ),
                                     backgroundColor: AppColors.error,
                                   ),
                                 );
@@ -503,6 +524,16 @@ class _GlpiInventoryScreenState extends State<GlpiInventoryScreen> {
         );
       },
     );
+
+    if (mounted) {
+      setState(() {
+        _manufacturers = manufacturers;
+        _models = models;
+        _locations = locations;
+        _states = states;
+        _catalogErrors = catalogErrors;
+      });
+    }
 
     if (didSave == true) {
       await _search();
@@ -549,7 +580,7 @@ class _GlpiInventoryScreenState extends State<GlpiInventoryScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(error.toString()),
+          content: Text(appUserSafeError(error.toString())),
           backgroundColor: AppColors.error,
         ),
       );
@@ -558,23 +589,40 @@ class _GlpiInventoryScreenState extends State<GlpiInventoryScreen> {
 
   String _assetTypeLabel(String itemType) {
     switch (itemType) {
-      case 'Computer': return 'Computadora';
-      case 'Monitor': return 'Monitor';
-      case 'Printer': return 'Impresora';
-      case 'NetworkEquipment': return 'Red';
-      case 'Peripheral': return 'Periferico';
-      case 'Phone': return 'Telefono';
-      case 'Software': return 'Programa';
-      case 'SoftwareLicense': return 'Licencia';
-      case 'Rack': return 'Bastidor';
-      case 'PDU': return 'PDU';
-      case 'Enclosure': return 'Recinto';
-      case 'Datacenter': return 'Datacenter';
-      case 'PassiveDCEquipment': return 'Equipo pasivo';
-      case 'Cable': return 'Cable';
-      case 'Consumable': return 'Consumible';
-      case 'Cartridge': return 'Cartucho';
-      default: return itemType;
+      case 'Computer':
+        return 'Computadora';
+      case 'Monitor':
+        return 'Monitor';
+      case 'Printer':
+        return 'Impresora';
+      case 'NetworkEquipment':
+        return 'Red';
+      case 'Peripheral':
+        return 'Periferico';
+      case 'Phone':
+        return 'Telefono';
+      case 'Software':
+        return 'Programa';
+      case 'SoftwareLicense':
+        return 'Licencia';
+      case 'Rack':
+        return 'Bastidor';
+      case 'PDU':
+        return 'PDU';
+      case 'Enclosure':
+        return 'Recinto';
+      case 'Datacenter':
+        return 'Datacenter';
+      case 'PassiveDCEquipment':
+        return 'Equipo pasivo';
+      case 'Cable':
+        return 'Cable';
+      case 'Consumable':
+        return 'Consumible';
+      case 'Cartridge':
+        return 'Cartucho';
+      default:
+        return itemType;
     }
   }
 
@@ -592,6 +640,7 @@ class _GlpiInventoryScreenState extends State<GlpiInventoryScreen> {
               await _search();
             },
             icon: const Icon(Icons.refresh),
+            tooltip: 'Actualizar inventario',
           ),
         ],
       ),
@@ -608,7 +657,7 @@ class _GlpiInventoryScreenState extends State<GlpiInventoryScreen> {
             setState(() => _loading = true);
             await _search();
           },
-          child: ListView(
+          child: AppPageList(
             controller: _scrollController,
             padding: const EdgeInsets.all(16),
             children: [
@@ -629,7 +678,7 @@ class _GlpiInventoryScreenState extends State<GlpiInventoryScreen> {
                     builder: (context, count, _) {
                       return AppHeaderBadge(
                         icon: Icons.inventory_2_outlined,
-                        label: count == 0 ? 'Cargando...' : '$count activos',
+                        label: count == 0 ? '0 activos' : '$count activos',
                       );
                     },
                   ),
@@ -646,45 +695,41 @@ class _GlpiInventoryScreenState extends State<GlpiInventoryScreen> {
                 scrollDirection: Axis.horizontal,
                 physics: const BouncingScrollPhysics(),
                 child: Row(
-                  children:
-                      [
-                            'Todos',
-                            ..._availableTypes,
-                          ]
-                          .map(
-                            (category) => Padding(
-                              padding: const EdgeInsets.only(right: 8),
-                              child: ChoiceChip(
-                                label: Text(_assetTypeLabel(category)),
-                                selected: _selectedCategory == category,
-                                onSelected: (selected) {
-                                  if (selected) {
-                                    _onCategoryChanged(category);
-                                  }
-                                },
-                                selectedColor: AppColors.primaryBlue.withValues(
-                                  alpha: 0.2,
-                                ),
-                                labelStyle: TextStyle(
-                                  color: _selectedCategory == category
-                                      ? AppColors.primaryBlue
-                                      : Colors.black87,
-                                  fontWeight: _selectedCategory == category
-                                      ? FontWeight.bold
-                                      : FontWeight.normal,
-                                ),
-                                backgroundColor: Colors.white,
-                                side: BorderSide(
-                                  color: _selectedCategory == category
-                                      ? AppColors.primaryBlue.withValues(
-                                          alpha: 0.5,
-                                        )
-                                      : Colors.black26,
-                                ),
-                              ),
+                  children: ['Todos', ..._availableTypes]
+                      .map(
+                        (category) => Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: ChoiceChip(
+                            label: Text(_assetTypeLabel(category)),
+                            selected: _selectedCategory == category,
+                            onSelected: (selected) {
+                              if (selected) {
+                                _onCategoryChanged(category);
+                              }
+                            },
+                            selectedColor: AppColors.primaryBlue.withValues(
+                              alpha: 0.2,
                             ),
-                          )
-                          .toList(),
+                            labelStyle: TextStyle(
+                              color: _selectedCategory == category
+                                  ? Theme.of(context).colorScheme.primary
+                                  : Theme.of(context).colorScheme.onSurface,
+                              fontWeight: _selectedCategory == category
+                                  ? FontWeight.bold
+                                  : FontWeight.normal,
+                            ),
+                            backgroundColor: Theme.of(
+                              context,
+                            ).colorScheme.surface,
+                            side: BorderSide(
+                              color: _selectedCategory == category
+                                  ? AppColors.primaryBlue.withValues(alpha: 0.5)
+                                  : Theme.of(context).colorScheme.outline,
+                            ),
+                          ),
+                        ),
+                      )
+                      .toList(),
                 ),
               ),
               const SizedBox(height: 16),
@@ -695,20 +740,89 @@ class _GlpiInventoryScreenState extends State<GlpiInventoryScreen> {
                 prefixIcon: Icons.search,
                 onChanged: _onSearchChanged,
               ),
+              const SizedBox(height: 12),
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final fields = <Widget>[
+                    DropdownButtonFormField<int>(
+                      initialValue: _selectedStateId,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Estado',
+                        prefixIcon: Icon(Icons.flag_outlined),
+                      ),
+                      items: <DropdownMenuItem<int>>[
+                        const DropdownMenuItem(value: 0, child: Text('Todos')),
+                        ..._states.map(
+                          (value) => DropdownMenuItem(
+                            value: value.id,
+                            child: Text(value.name),
+                          ),
+                        ),
+                      ],
+                      onChanged: (value) async {
+                        setState(() {
+                          _selectedStateId = value ?? 0;
+                          _loading = true;
+                        });
+                        await _search();
+                      },
+                    ),
+                    DropdownButtonFormField<int>(
+                      initialValue: _selectedLocationId,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Ubicacion',
+                        prefixIcon: Icon(Icons.location_on_outlined),
+                      ),
+                      items: <DropdownMenuItem<int>>[
+                        const DropdownMenuItem(value: 0, child: Text('Todas')),
+                        ..._locations.map(
+                          (value) => DropdownMenuItem(
+                            value: value.id,
+                            child: Text(value.name),
+                          ),
+                        ),
+                      ],
+                      onChanged: (value) async {
+                        setState(() {
+                          _selectedLocationId = value ?? 0;
+                          _loading = true;
+                        });
+                        await _search();
+                      },
+                    ),
+                  ];
+                  if (constraints.maxWidth < 620) {
+                    return Column(
+                      children: [
+                        fields.first,
+                        const SizedBox(height: 12),
+                        fields.last,
+                      ],
+                    );
+                  }
+                  return Row(
+                    children: [
+                      Expanded(child: fields.first),
+                      const SizedBox(width: 12),
+                      Expanded(child: fields.last),
+                    ],
+                  );
+                },
+              ),
               const SizedBox(height: 16),
               if (_loading)
-                const Center(
-                  child: Padding(
-                    padding: EdgeInsets.all(24),
-                    child: CircularProgressIndicator(),
-                  ),
-                )
+                const AppSkeletonList()
               else if (_error != null)
                 _InventoryEmptyState(
                   icon: Icons.error_outline,
                   color: AppColors.error,
                   title: 'No fue posible cargar el inventario',
-                  message: _error!,
+                  message: appUserSafeError(
+                    _error,
+                    fallback: 'Revisa la conexión e inténtalo nuevamente.',
+                  ),
                 )
               else if (_assets.isEmpty)
                 const _InventoryEmptyState(
@@ -744,8 +858,7 @@ class _GlpiInventoryScreenState extends State<GlpiInventoryScreen> {
                     child: Text(
                       '${_assets.length} activos cargados',
                       style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.6),
-                        fontSize: 13,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                     ),
                   ),
@@ -775,12 +888,7 @@ class _AssetCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(20),
-      ),
+    return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -817,7 +925,9 @@ class _AssetCard extends StatelessWidget {
                             color: AppColors.primaryBlue.withValues(
                               alpha: 0.10,
                             ),
-                            borderRadius: BorderRadius.circular(999),
+                            borderRadius: const BorderRadius.all(
+                              Radius.circular(AppRadius.pill),
+                            ),
                           ),
                           child: Text(
                             asset.typeLabel,
@@ -893,7 +1003,7 @@ class _AssetCard extends StatelessWidget {
             Text(
               'Este tipo de activo se muestra en modo consulta para evitar actualizar un formulario incompatible.',
               style: TextStyle(
-                color: Colors.orange.shade700,
+                color: AppColors.warning,
                 height: 1.35,
                 fontSize: 12.5,
               ),
@@ -909,13 +1019,9 @@ class _AssetCard extends StatelessWidget {
             child: OutlinedButton.icon(
               onPressed: onShowDetails,
               icon: const Icon(Icons.info_outline, size: 18),
-              label: const Text('Ver todos los detalles (GLPI raw)'),
+              label: const Text('Detalle e historial de resguardos'),
               style: OutlinedButton.styleFrom(
                 padding: const EdgeInsets.symmetric(vertical: 12),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                side: BorderSide(color: Colors.white.withValues(alpha: 0.3)),
               ),
             ),
           ),
@@ -933,14 +1039,7 @@ class _AssetBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      decoration: BoxDecoration(
-        color: AppColors.primaryBlue.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Text('$label: $value'),
-    );
+    return AppStatusChip(label: '$label: $value', compact: true);
   }
 }
 
@@ -963,7 +1062,7 @@ class _InventoryNotice extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: AppRadius.largeBorder,
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -994,21 +1093,13 @@ class _InventoryEmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(22),
-      ),
-      child: Column(
-        children: [
-          Icon(icon, color: color, size: 40),
-          const SizedBox(height: 12),
-          Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
-          const SizedBox(height: 8),
-          Text(message, textAlign: TextAlign.center),
-        ],
-      ),
+    return AppStateView(
+      icon: icon,
+      title: title,
+      message: message,
+      tone: color == AppColors.error
+          ? AppStatusTone.error
+          : AppStatusTone.neutral,
     );
   }
 }

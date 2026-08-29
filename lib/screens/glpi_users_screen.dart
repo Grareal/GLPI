@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 
 import '../models/glpi_models.dart';
+import '../routes/app_routes.dart';
 import '../services/glpi_api_service.dart';
 import '../services/glpi_lookup_repository.dart';
 import '../services/glpi_users_repository.dart';
+import '../services/search_debouncer.dart';
 import '../themes/app_colors.dart';
+import '../themes/app_tokens.dart';
 import '../widgets/index.dart';
 
 class GlpiUsersScreen extends StatefulWidget {
@@ -15,12 +18,19 @@ class GlpiUsersScreen extends StatefulWidget {
 }
 
 class _GlpiUsersScreenState extends State<GlpiUsersScreen> {
+  static const int _pageSize = 20;
   final _searchController = TextEditingController();
+  final _scrollController = ScrollController();
+  final _searchDebouncer = SearchDebouncer();
 
   bool _loading = true;
+  bool _loadingMore = false;
   String? _error;
   List<GlpiUserRecord> _users = const [];
   List<GlpiLookupValue> _titles = const [];
+  bool _hasMore = true;
+  int? _totalCount;
+  int _requestGeneration = 0;
 
   bool get _canManage {
     final session = GlpiApiService.instance.session.value;
@@ -30,52 +40,97 @@ class _GlpiUsersScreenState extends State<GlpiUsersScreen> {
   @override
   void initState() {
     super.initState();
+    _scrollController.addListener(_onScroll);
     _loadData();
+    _loadTitles();
   }
 
   @override
   void dispose() {
     _searchController.dispose();
+    _scrollController
+      ..removeListener(_onScroll)
+      ..dispose();
+    _searchDebouncer.dispose();
     super.dispose();
   }
 
-  Future<void> _loadData() async {
+  Future<void> _loadTitles() async {
+    try {
+      final titles = await GlpiLookupRepository.instance.fetchUserTitles();
+      if (mounted) setState(() => _titles = titles);
+    } catch (_) {}
+  }
+
+  void _onScroll() {
+    if (_scrollController.position.extentAfter < 320) {
+      _loadMore();
+    }
+  }
+
+  void _onSearchChanged(String _) {
+    _requestGeneration++;
+    _searchDebouncer.run(() {
+      if (!mounted) return;
+      if (_scrollController.hasClients) _scrollController.jumpTo(0);
+      _loadData();
+    });
+  }
+
+  Future<void> _loadMore() async {
+    if (_loading || _loadingMore || !_hasMore) return;
+    await _loadPage(reset: false);
+  }
+
+  Future<void> _loadData() => _loadPage(reset: true);
+
+  Future<void> _loadPage({required bool reset}) async {
+    final generation = reset ? ++_requestGeneration : _requestGeneration;
+    final query = _searchController.text.trim();
+    final offset = reset ? 0 : _users.length;
     setState(() {
-      _loading = true;
+      if (reset) {
+        _loading = true;
+      } else {
+        _loadingMore = true;
+      }
       _error = null;
     });
 
     try {
-      final results = await Future.wait([
-        GlpiUsersRepository.instance.fetchUsers(),
-        GlpiLookupRepository.instance.fetchUserTitles(),
-      ]);
-      if (!mounted) return;
+      final page = await GlpiUsersRepository.instance.fetchPage(
+        query: query,
+        offset: offset,
+        limit: _pageSize,
+      );
+      if (!mounted ||
+          generation != _requestGeneration ||
+          query != _searchController.text.trim()) {
+        return;
+      }
       setState(() {
-        _users = results[0] as List<GlpiUserRecord>;
-        _titles = results[1] as List<GlpiLookupValue>;
+        if (reset) {
+          _users = page.items;
+        } else {
+          final byId = <int, GlpiUserRecord>{
+            for (final user in _users) user.id: user,
+            for (final user in page.items) user.id: user,
+          };
+          _users = byId.values.toList(growable: false);
+        }
+        _hasMore = page.hasMore;
+        _totalCount = page.totalCount;
         _loading = false;
+        _loadingMore = false;
       });
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || generation != _requestGeneration) return;
       setState(() {
         _error = error.toString();
         _loading = false;
+        _loadingMore = false;
       });
     }
-  }
-
-  List<GlpiUserRecord> get _filteredUsers {
-    final query = _searchController.text.toLowerCase().trim();
-    if (query.isEmpty) return _users;
-    return _users.where((user) {
-      return user.displayName.toLowerCase().contains(query) ||
-          user.login.toLowerCase().contains(query) ||
-          user.email.toLowerCase().contains(query) ||
-          user.phone.toLowerCase().contains(query) ||
-          user.profileName.toLowerCase().contains(query) ||
-          user.employeeNumber.toLowerCase().contains(query);
-    }).toList();
   }
 
   Future<void> _openEditor(GlpiUserRecord user) async {
@@ -223,7 +278,9 @@ class _GlpiUsersScreenState extends State<GlpiUsersScreen> {
                                 if (!context.mounted) return;
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
-                                    content: Text(error.toString()),
+                                    content: Text(
+                                      appUserSafeError(error.toString()),
+                                    ),
                                     backgroundColor: AppColors.error,
                                   ),
                                 );
@@ -289,7 +346,7 @@ class _GlpiUsersScreenState extends State<GlpiUsersScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(error.toString()),
+          content: Text(appUserSafeError(error.toString())),
           backgroundColor: AppColors.error,
         ),
       );
@@ -299,13 +356,16 @@ class _GlpiUsersScreenState extends State<GlpiUsersScreen> {
   @override
   Widget build(BuildContext context) {
     final session = GlpiApiService.instance.session.value;
-    final filtered = _filteredUsers;
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Usuarios'),
         actions: [
-          IconButton(onPressed: _loadData, icon: const Icon(Icons.refresh)),
+          IconButton(
+            onPressed: _loadData,
+            icon: const Icon(Icons.refresh),
+            tooltip: 'Actualizar usuarios',
+          ),
         ],
       ),
       floatingActionButton: _canManage
@@ -325,7 +385,8 @@ class _GlpiUsersScreenState extends State<GlpiUsersScreen> {
       body: AnimatedBackground(
         child: RefreshIndicator(
           onRefresh: _loadData,
-          child: ListView(
+          child: AppPageList(
+            controller: _scrollController,
             padding: const EdgeInsets.all(16),
             children: [
               AppHeroHeader(
@@ -341,7 +402,9 @@ class _GlpiUsersScreenState extends State<GlpiUsersScreen> {
                 children: [
                   AppHeaderBadge(
                     icon: Icons.group_outlined,
-                    label: '${_users.length} usuarios',
+                    label: _totalCount == null
+                        ? '${_users.length} cargados'
+                        : '${_users.length} de $_totalCount usuarios',
                   ),
                   AppHeaderBadge(
                     icon: Icons.verified_user_outlined,
@@ -357,24 +420,22 @@ class _GlpiUsersScreenState extends State<GlpiUsersScreen> {
                 hint: 'Nombre, login, rol, correo o numero de empleado',
                 controller: _searchController,
                 prefixIcon: Icons.search,
-                onChanged: (_) => setState(() {}),
+                onChanged: _onSearchChanged,
               ),
               const SizedBox(height: 16),
-              if (_loading)
-                const Center(
-                  child: Padding(
-                    padding: EdgeInsets.all(24),
-                    child: CircularProgressIndicator(),
-                  ),
-                )
-              else if (_error != null)
+              if (_loading && _users.isEmpty)
+                const AppSkeletonList()
+              else if (_error != null && _users.isEmpty)
                 _EmptyState(
                   icon: Icons.error_outline,
                   color: AppColors.error,
                   title: 'No fue posible cargar usuarios',
-                  message: _error!,
+                  message: appUserSafeError(
+                    _error,
+                    fallback: 'Revisa la conexión e inténtalo nuevamente.',
+                  ),
                 )
-              else if (filtered.isEmpty)
+              else if (_users.isEmpty)
                 const _EmptyState(
                   icon: Icons.person_search_outlined,
                   color: AppColors.primaryBlue,
@@ -382,15 +443,36 @@ class _GlpiUsersScreenState extends State<GlpiUsersScreen> {
                   message: 'No encontramos usuarios con esa busqueda.',
                 )
               else
-                ...filtered.map(
+                ..._users.map(
                   (user) => Padding(
                     padding: const EdgeInsets.only(bottom: 12),
                     child: _UserCard(
                       user: user,
                       canManage: _canManage,
+                      onOpen: () => Navigator.of(
+                        context,
+                      ).pushNamed(AppRoutes.userDetail, arguments: user),
                       onEdit: () => _openEditor(user),
                       onDelete: () => _deleteUser(user),
                     ),
+                  ),
+                ),
+              if (_loading && _users.isNotEmpty)
+                const LinearProgressIndicator(minHeight: 2),
+              if (_loadingMore)
+                const Padding(
+                  padding: EdgeInsets.all(16),
+                  child: Center(child: CircularProgressIndicator()),
+                ),
+              if (_error != null && _users.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    appUserSafeError(
+                      _error,
+                      fallback: 'No se pudo actualizar. Inténtalo nuevamente.',
+                    ),
+                    style: const TextStyle(color: AppColors.error),
                   ),
                 ),
             ],
@@ -405,23 +487,22 @@ class _UserCard extends StatelessWidget {
   const _UserCard({
     required this.user,
     required this.canManage,
+    required this.onOpen,
     required this.onEdit,
     required this.onDelete,
   });
 
   final GlpiUserRecord user;
   final bool canManage;
+  final VoidCallback onOpen;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(20),
-      ),
+    return AppCard(
+      onTap: onOpen,
+      semanticLabel: '${user.displayName}, ${user.login}',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -509,14 +590,7 @@ class _InfoBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      decoration: BoxDecoration(
-        color: AppColors.primaryBlue.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Text('$label: $value'),
-    );
+    return AppStatusChip(label: '$label: $value', compact: true);
   }
 }
 
@@ -533,7 +607,7 @@ class _RoleBanner extends StatelessWidget {
         color: (canManage ? AppColors.success : AppColors.warning).withValues(
           alpha: 0.10,
         ),
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: AppRadius.largeBorder,
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -577,21 +651,13 @@ class _EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(22),
-      ),
-      child: Column(
-        children: [
-          Icon(icon, color: color, size: 40),
-          const SizedBox(height: 12),
-          Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
-          const SizedBox(height: 8),
-          Text(message, textAlign: TextAlign.center),
-        ],
-      ),
+    return AppStateView(
+      icon: icon,
+      title: title,
+      message: message,
+      tone: color == AppColors.error
+          ? AppStatusTone.error
+          : AppStatusTone.neutral,
     );
   }
 }

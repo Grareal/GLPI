@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:signature/signature.dart';
 
 import '../themes/app_colors.dart';
+import '../themes/app_tokens.dart';
+import 'app_components.dart';
 
 Future<Uint8List?> showSignaturePadDialog(
   BuildContext context, {
@@ -19,10 +21,7 @@ Future<Uint8List?> showSignaturePadDialog(
 }
 
 class _SignaturePadDialog extends StatefulWidget {
-  const _SignaturePadDialog({
-    required this.title,
-    required this.subtitle,
-  });
+  const _SignaturePadDialog({required this.title, required this.subtitle});
 
   final String title;
   final String subtitle;
@@ -60,48 +59,58 @@ class _SignaturePadDialogState extends State<_SignaturePadDialog> {
   @override
   Widget build(BuildContext context) {
     return Dialog(
-      insetPadding: const EdgeInsets.all(20),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      insetPadding: const EdgeInsets.all(AppSpacing.md),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 760),
+        constraints: const BoxConstraints(maxWidth: 820),
         child: Padding(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.all(AppSpacing.lg),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                widget.title,
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
+              AppSectionHeader(
+                title: widget.title,
+                subtitle: widget.subtitle,
+                icon: Icons.draw_outlined,
               ),
-              const SizedBox(height: 6),
-              Text(
-                widget.subtitle,
-                style: Theme.of(context).textTheme.bodyMedium,
-              ),
-              const SizedBox(height: 18),
-              Container(
-                height: 240,
-                width: double.infinity,
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: Colors.black12),
+              const SizedBox(height: AppSpacing.md),
+              AnimatedBuilder(
+                animation: _controller,
+                builder: (context, _) => AppStatusChip(
+                  label: _controller.isEmpty ? 'Sin firma' : 'Firma capturada',
+                  icon: _controller.isEmpty
+                      ? Icons.pending_outlined
+                      : Icons.check_circle_outline,
+                  tone: _controller.isEmpty
+                      ? AppStatusTone.neutral
+                      : AppStatusTone.success,
                 ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(18),
-                  child: Signature(
-                    controller: _controller,
-                    backgroundColor: Colors.white,
+              ),
+              const SizedBox(height: AppSpacing.md),
+              LayoutBuilder(
+                builder: (context, constraints) => Container(
+                  height: constraints.maxWidth >= 600 ? 320 : 260,
+                  width: double.infinity,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: AppRadius.largeBorder,
+                    border: Border.all(
+                      color: Theme.of(context).colorScheme.outline,
+                    ),
+                  ),
+                  child: ClipRRect(
+                    borderRadius: AppRadius.largeBorder,
+                    child: Signature(
+                      controller: _controller,
+                      backgroundColor: Colors.white,
+                    ),
                   ),
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpacing.md),
               Wrap(
-                spacing: 12,
-                runSpacing: 12,
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.sm,
                 alignment: WrapAlignment.end,
                 children: [
                   OutlinedButton.icon(

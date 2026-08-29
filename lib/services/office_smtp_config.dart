@@ -1,11 +1,13 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'app_secret_store.dart';
+
 class OfficeSmtpConfig {
   const OfficeSmtpConfig({
     this.host = 'smtp.gmail.com',
     this.port = 587,
-    this.username = 'oscarhoradeaventura@gmail.com',
-    this.password = 'ahvl uwzs lhit ulcd',
+    this.username = '',
+    this.password = '',
     this.senderName = 'Resguardos TI',
     this.ignoreBadCertificate = false,
     this.useStartTls = true,
@@ -29,6 +31,7 @@ class OfficeSmtpConfig {
   static const String _portKey = 'smtp_port';
   static const String _usernameKey = 'smtp_username';
   static const String _passwordKey = 'smtp_password';
+  static const String _passwordSecretKey = 'smtp.password';
   static const String _senderNameKey = 'smtp_sender_name';
   static const String _startTlsKey = 'smtp_start_tls';
   static const String _ignoreBadCertKey = 'smtp_ignore_bad_cert';
@@ -36,11 +39,17 @@ class OfficeSmtpConfig {
   static Future<OfficeSmtpConfig> load() async {
     final prefs = await SharedPreferences.getInstance();
     const defaults = OfficeSmtpConfig();
+    final password = await AppSecretStore.readWithMigration(
+      secureKey: _passwordSecretKey,
+      legacyValue: prefs.getString(_passwordKey) ?? '',
+      fallback: defaults.password,
+      deleteLegacy: () => prefs.remove(_passwordKey),
+    );
     return OfficeSmtpConfig(
       host: prefs.getString(_hostKey) ?? defaults.host,
       port: prefs.getInt(_portKey) ?? defaults.port,
       username: prefs.getString(_usernameKey) ?? defaults.username,
-      password: prefs.getString(_passwordKey) ?? defaults.password,
+      password: password,
       senderName: prefs.getString(_senderNameKey) ?? defaults.senderName,
       useStartTls: prefs.getBool(_startTlsKey) ?? defaults.useStartTls,
       ignoreBadCertificate:
@@ -53,7 +62,8 @@ class OfficeSmtpConfig {
     await prefs.setString(_hostKey, host.trim());
     await prefs.setInt(_portKey, port);
     await prefs.setString(_usernameKey, username.trim());
-    await prefs.setString(_passwordKey, password);
+    await AppSecretStore.instance.write(_passwordSecretKey, password);
+    await prefs.remove(_passwordKey);
     await prefs.setString(_senderNameKey, senderName.trim());
     await prefs.setBool(_startTlsKey, useStartTls);
     await prefs.setBool(_ignoreBadCertKey, ignoreBadCertificate);

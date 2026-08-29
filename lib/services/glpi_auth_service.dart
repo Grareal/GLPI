@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../models/glpi_models.dart';
+import 'connectivity_sync_coordinator.dart';
 import 'glpi_api_service.dart';
+import 'performance_metrics.dart';
 
 class GlpiAuthService {
   GlpiAuthService._();
@@ -15,25 +19,22 @@ class GlpiAuthService {
     required String login,
     required String password,
   }) async {
-    final normalizedLogin = login.trim().toLowerCase();
-    final trimmedPassword = password.trim();
+    return PerformanceMetrics.instance.measure('login.total', () async {
+      final normalizedLogin = login.trim();
+      final trimmedPassword = password.trim();
 
-    if (normalizedLogin.isEmpty || trimmedPassword.isEmpty) {
-      throw const GlpiApiException('Captura usuario y contrasena.');
-    }
+      if (normalizedLogin.isEmpty || trimmedPassword.isEmpty) {
+        throw const GlpiApiException('Captura usuario y contrasena.');
+      }
 
-    if (normalizedLogin == GlpiApiService.bootstrapLogin &&
-        trimmedPassword == GlpiApiService.bootstrapPassword) {
-      return GlpiApiService.instance.connectAsBootstrapAdmin(
+      final session = await GlpiApiService.instance.connectWithCredentials(
         serverUrl: serverUrl,
+        login: login,
+        password: password,
       );
-    }
-
-    return GlpiApiService.instance.connectWithCredentials(
-      serverUrl: serverUrl,
-      login: login,
-      password: password,
-    );
+      unawaited(ConnectivitySyncCoordinator.instance.recheck());
+      return session;
+    }, endpoint: serverUrl);
   }
 
   Future<void> signOut() {

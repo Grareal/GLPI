@@ -1,58 +1,50 @@
 import 'package:flutter/material.dart';
 
-class AppColors {
-  // Primary colors
-  static const Color primaryBlue = Color(0xFF1E90FF);
-  static const Color primaryDark = Color(0xFF0055CC);
-  static const Color primaryLight = Color(0xFF4DB8FF);
-  
-  // Secondary colors
-  static const Color secondaryBlue = Color(0xFF00BCD4);
-  static const Color accentOrange = Color(0xFFFFB84D);
-  static const Color accentTeal = Color(0xFF26C6DA);
-  
-  // Neutral colors
-  static const Color darkText = Color(0xFF1A1A1A);
-  static const Color mediumText = Color(0xFF424242);
-  static const Color lightText = Color(0xFF757575);
-  static const Color hintText = Color(0xFFBDBDBD);
-  
-  // Backgrounds
-  static const Color white = Color(0xFFFFFFFF);
-  static const Color lightGray = Color(0xFFF5F5F5);
-  static const Color mediumGray = Color(0xFFEEEEEE);
-  static const Color darkGray = Color(0xFF212121);
-  
-  // Gradients
-  static const LinearGradient primaryGradient = LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: [
-      Color(0xFF1E90FF),
-      Color(0xFF00BCD4),
-    ],
-  );
+/// Semantic color tokens for InventoryFront.
+///
+/// Screens should prefer [Theme.of] / [ColorScheme]. These constants are kept
+/// for semantic states and backwards-compatible aliases used by older views.
+abstract final class AppColors {
+  static const primary = Color(0xFF155E75);
+  static const primaryDark = Color(0xFF0F3D4C);
+  static const accent = Color(0xFF2563EB);
 
-  static const LinearGradient darkGradient = LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: [
-      Color(0xFF0055CC),
-      Color(0xFF0097A7),
-    ],
-  );
+  static const background = Color(0xFFF8FAFC);
+  static const surface = Color(0xFFFFFFFF);
+  static const surfaceSecondary = Color(0xFFF1F5F9);
+  static const border = Color(0xFFCBD5E1);
+  static const textPrimary = Color(0xFF0F172A);
+  static const textSecondary = Color(0xFF475569);
 
-  static const LinearGradient softGradient = LinearGradient(
-    begin: Alignment.topCenter,
-    end: Alignment.bottomCenter,
-    colors: [
-      Color(0xFF87CEEB),
-      Color(0xFF4DB8FF),
-    ],
-  );
+  static const success = Color(0xFF15803D);
+  static const warning = Color(0xFFB45309);
+  static const error = Color(0xFFB91C1C);
 
-  // Success, Error, Warning
-  static const Color success = Color(0xFF4CAF50);
-  static const Color error = Color(0xFFE53935);
-  static const Color warning = Color(0xFFFBC02D);
+  static const darkBackground = Color(0xFF0F172A);
+  static const darkSurface = Color(0xFF1E293B);
+  static const darkSurfaceSecondary = Color(0xFF334155);
+  static const darkText = Color(0xFFF8FAFC);
+  static const darkTextSecondary = Color(0xFFCBD5E1);
+
+  // Compatibility aliases. New UI must use the semantic names above.
+  static const primaryBlue = primary;
+  static const primaryLight = Color(0xFF67AFC0);
+  static const secondaryBlue = accent;
+  static const accentOrange = warning;
+  static const accentTeal = primary;
+  static const mediumText = textSecondary;
+  static const lightText = Color(0xFF64748B);
+  static const hintText = Color(0xFF94A3B8);
+  static const white = surface;
+  static const lightGray = surfaceSecondary;
+  static const mediumGray = border;
+  static const darkGray = textPrimary;
+
+  static const primaryGradient = LinearGradient(colors: [primaryDark, primary]);
+  static const darkGradient = LinearGradient(
+    colors: [darkBackground, darkSurface],
+  );
+  static const softGradient = LinearGradient(
+    colors: [surfaceSecondary, background],
+  );
 }

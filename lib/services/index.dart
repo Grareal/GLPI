@@ -1,4 +1,5 @@
 export 'glpi_api_service.dart';
+export 'connectivity_sync_coordinator.dart';
 export 'glpi_service.dart';
 export 'glpi_auth_service.dart';
 export 'glpi_history_repository.dart';
@@ -8,6 +9,7 @@ export 'glpi_offline_repository.dart';
 export 'glpi_tickets_repository.dart';
 export 'glpi_users_repository.dart';
 export 'office_smtp_config.dart';
+export 'performance_metrics.dart';
 export 'receipt_email_service.dart';
 export 'receipt_notification_config.dart';
 export 'receipt_pdf_service.dart';

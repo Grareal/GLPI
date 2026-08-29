@@ -1,0 +1,169 @@
+﻿{
+    "AuditVersion":  "1.0",
+    "GeneratedAt":  "2026-08-27T22:26:52.8627583-06:00",
+    "ComputerName":  "NUV01WINAPINT01",
+    "Domain":  "VIDAMEX.LOCAL",
+    "PartOfDomain":  true,
+    "PowerShellVersion":  "5.1.26100.33296",
+    "TimeZone":  "Central Standard Time (Mexico)",
+    "OperatingSystem":  {
+                            "Caption":  "Microsoft Windows Server 2025 Datacenter",
+                            "Version":  "10.0.26100",
+                            "BuildNumber":  "26100",
+                            "LastBootUpTime":  "\/Date(1787596131126)\/"
+                        },
+    "Hardware":  {
+                     "Manufacturer":  "Microsoft Corporation",
+                     "Model":  "Virtual Machine",
+                     "PhysicalMemoryGB":  6,
+                     "ProcessorCount":  1,
+                     "Cores":  1,
+                     "LogicalProcessors":  2,
+                     "ProcessorNames":  [
+                                            "Intel(R) Xeon(R) Gold 6430"
+                                        ]
+                 },
+    "Disks":  [
+                  {
+                      "DeviceId":  "C:",
+                      "SizeGB":  88.79,
+                      "FreeGB":  55.84,
+                      "FreePercent":  62.9
+                  },
+                  {
+                      "DeviceId":  "D:",
+                      "SizeGB":  119.98,
+                      "FreeGB":  119.89,
+                      "FreePercent":  99.9
+                  }
+              ],
+    "Network":  {
+                    "InterfaceAlias":  "Ethernet",
+                    "IPAddress":  "10.20.20.23",
+                    "PrefixLength":  24
+                },
+    "NetworkProfiles":  {
+                            "InterfaceAlias":  "Ethernet",
+                            "Name":  "VIDAMEX.LOCAL",
+                            "NetworkCategory":  2,
+                            "IPv4Connectivity":  4
+                        },
+    "DnsServers":  {
+                       "InterfaceAlias":  "Ethernet",
+                       "ServerAddresses":  [
+                                               "10.20.61.90",
+                                               "10.20.61.91"
+                                           ]
+                   },
+    "InstalledWindowsFeatures":  [
+                                     {
+                                         "Name":  "FileAndStorage-Services",
+                                         "DisplayName":  "File and Storage Services"
+                                     },
+                                     {
+                                         "Name":  "Storage-Services",
+                                         "DisplayName":  "Storage Services"
+                                     },
+                                     {
+                                         "Name":  "NET-Framework-45-Features",
+                                         "DisplayName":  ".NET Framework 4.8 Features"
+                                     },
+                                     {
+                                         "Name":  "NET-Framework-45-Core",
+                                         "DisplayName":  ".NET Framework 4.8"
+                                     },
+                                     {
+                                         "Name":  "NET-WCF-Services45",
+                                         "DisplayName":  "WCF Services"
+                                     },
+                                     {
+                                         "Name":  "NET-WCF-TCP-PortSharing45",
+                                         "DisplayName":  "TCP Port Sharing"
+                                     },
+                                     {
+                                         "Name":  "Windows-Defender",
+                                         "DisplayName":  "Microsoft Defender Antivirus"
+                                     },
+                                     {
+                                         "Name":  "System-DataArchiver",
+                                         "DisplayName":  "System Data Archiver"
+                                     },
+                                     {
+                                         "Name":  "WindowsAdminCenterSetup",
+                                         "DisplayName":  "Windows Admin Center Setup"
+                                     },
+                                     {
+                                         "Name":  "PowerShellRoot",
+                                         "DisplayName":  "Windows PowerShell"
+                                     },
+                                     {
+                                         "Name":  "PowerShell",
+                                         "DisplayName":  "Windows PowerShell 5.1"
+                                     },
+                                     {
+                                         "Name":  "Wireless-Networking",
+                                         "DisplayName":  "Wireless LAN Service"
+                                     },
+                                     {
+                                         "Name":  "WoW64-Support",
+                                         "DisplayName":  "WoW64 Support"
+                                     },
+                                     {
+                                         "Name":  "XPS-Viewer",
+                                         "DisplayName":  "XPS Viewer"
+                                     }
+                                 ],
+    "RelevantServices":  [
+                             {
+                                 "Name":  "WinRM",
+                                 "DisplayName":  "Windows Remote Management (WS-Management)",
+                                 "Status":  "Running",
+                                 "StartType":  "Automatic"
+                             }
+                         ],
+    "RelevantListeningPorts":  [
+                                   {
+                                       "LocalAddress":  "::",
+                                       "LocalPort":  5985,
+                                       "ProcessId":  4,
+                                       "ProcessName":  "System"
+                                   },
+                                   {
+                                       "LocalAddress":  "::",
+                                       "LocalPort":  3389,
+                                       "ProcessId":  1204,
+                                       "ProcessName":  "svchost"
+                                   },
+                                   {
+                                       "LocalAddress":  "0.0.0.0",
+                                       "LocalPort":  3389,
+                                       "ProcessId":  1204,
+                                       "ProcessName":  "svchost"
+                                   }
+                               ],
+    "RelevantInstalledSoftware":  {
+
+                                  },
+    "PendingReboot":  {
+                          "ComponentBasedServicing":  false,
+                          "WindowsUpdate":  false,
+                          "PendingFileRenameOperations":  true
+                      },
+    "InternetChecks":  {
+                           "https://www.glpi-project.org":  {
+                                                                "StatusCode":  200,
+                                                                "Reachable":  true
+                                                            },
+                           "https://windows.php.net":  {
+                                                           "StatusCode":  200,
+                                                           "Reachable":  true
+                                                       }
+                       },
+    "ExistingPaths":  {
+                          "Inetpub":  true,
+                          "Glpi":  false,
+                          "InventoryFront":  false,
+                          "Php":  false,
+                          "MariaDb":  false
+                      }
+}

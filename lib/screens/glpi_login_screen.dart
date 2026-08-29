@@ -1,10 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../routes/app_routes.dart';
 import '../services/glpi_api_service.dart';
 import '../services/glpi_auth_service.dart';
 import '../services/glpi_inventory_repository.dart';
+import '../services/connectivity_sync_coordinator.dart';
 import '../themes/app_colors.dart';
+import '../themes/app_tokens.dart';
 import '../widgets/index.dart';
 
 class GlpiLoginScreen extends StatefulWidget {
@@ -80,8 +84,7 @@ class _GlpiLoginScreenState extends State<GlpiLoginScreen>
     try {
       await GlpiApiService.instance.loadConfig();
       final config = GlpiApiService.instance.config.value;
-      _usernameController.text =
-          config.lastLoginName ?? GlpiApiService.bootstrapLogin;
+      _usernameController.text = config.lastLoginName ?? '';
     } catch (error) {
       _error = error.toString();
     }
@@ -109,14 +112,20 @@ class _GlpiLoginScreenState extends State<GlpiLoginScreen>
 
     try {
       final config = GlpiApiService.instance.config.value;
+      if (config.serverUrl.trim().isEmpty || config.appToken.trim().isEmpty) {
+        throw const GlpiApiException(
+          'Configura el servidor y App-Token de GLPI antes de iniciar sesion.',
+        );
+      }
       await GlpiAuthService.instance.signIn(
         serverUrl: config.serverUrl,
         login: _usernameController.text.trim(),
         password: _passwordController.text,
       );
-      
-      // Start offline sync in background
-      GlpiInventoryRepository.instance.syncSilently();
+
+      // Refresca inventario y reanuda la cola durable sin retrasar la entrada.
+      unawaited(GlpiInventoryRepository.instance.syncSilently());
+      unawaited(ConnectivitySyncCoordinator.instance.recheck());
 
       if (!mounted) return;
       Navigator.of(context).pushReplacementNamed(AppRoutes.home);
@@ -130,153 +139,286 @@ class _GlpiLoginScreenState extends State<GlpiLoginScreen>
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      body: AnimatedBackground(
-        child: SafeArea(
-          child: SingleChildScrollView(
-            physics: const BouncingScrollPhysics(),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
+  Future<void> _showConnectionSettings() async {
+    final current = GlpiApiService.instance.config.value;
+    final serverController = TextEditingController(text: current.serverUrl);
+    final appTokenController = TextEditingController(text: current.appToken);
+    String? validationError;
+
+    try {
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => StatefulBuilder(
+          builder: (context, setDialogState) => AlertDialog(
+            title: const Text('Conexion GLPI'),
+            content: SizedBox(
+              width: 480,
               child: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  const SizedBox(height: 40),
-                  ScaleTransition(
-                    scale: _logoScaleAnimation,
-                    child: Column(
-                      children: [
-                        Container(
-                          width: 80,
-                          height: 80,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: Colors.white.withValues(alpha: 0.9),
-                            boxShadow: [
-                              BoxShadow(
-                                color: AppColors.primaryBlue.withValues(
-                                  alpha: 0.3,
-                                ),
-                                blurRadius: 20,
-                                offset: const Offset(0, 10),
-                              ),
-                            ],
-                          ),
-                          child: const Icon(
-                            Icons.inventory_2,
-                            size: 40,
-                            color: AppColors.primaryBlue,
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        Text(
-                          'INVENTORY',
-                          style: Theme.of(context).textTheme.displayMedium
-                              ?.copyWith(
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
-                              ),
-                        ),
-                      ],
+                  TextField(
+                    controller: serverController,
+                    keyboardType: TextInputType.url,
+                    decoration: const InputDecoration(
+                      labelText: 'URL de GLPI',
+                      hintText: 'https://glpi.ejemplo/apirest.php',
                     ),
                   ),
-                  const SizedBox(height: 60),
-                  SlideTransition(
-                    position: _formSlideAnimation,
-                    child: FadeTransition(
-                      opacity: _formAnimationController,
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 460),
-                        child: Column(
-                          children: [
-                            Text(
-                              'Bienvenido',
-                              style: Theme.of(context).textTheme.headlineSmall
-                                  ?.copyWith(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              'Inicia sesion para continuar',
-                              style: TextStyle(
-                                color: Colors.white.withValues(alpha: 0.8),
-                                fontSize: 14,
-                              ),
-                            ),
-                            const SizedBox(height: 40),
-                            if (_isLoading)
-                              const Padding(
-                                padding: EdgeInsets.symmetric(vertical: 32),
-                                child: CircularProgressIndicator(
-                                  color: Colors.white,
-                                ),
-                              )
-                            else ...[
-                              CustomTextField(
-                                label: 'Usuario',
-                                hint: 'Ingresa tu usuario',
-                                controller: _usernameController,
-                                prefixIcon: Icons.person,
-                                keyboardType: TextInputType.text,
-                              ),
-                              const SizedBox(height: 20),
-                              CustomTextField(
-                                label: 'Contrasena',
-                                hint: 'Ingresa tu contrasena',
-                                controller: _passwordController,
-                                prefixIcon: Icons.lock,
-                                suffixIcon: _obscurePassword
-                                    ? Icons.visibility_off
-                                    : Icons.visibility,
-                                obscureText: _obscurePassword,
-                                onSuffixIconPressed: () {
-                                  setState(
-                                    () => _obscurePassword = !_obscurePassword,
-                                  );
-                                },
-                              ),
-                              if (_error != null) ...[
-                                const SizedBox(height: 16),
-                                Container(
-                                  width: double.infinity,
-                                  padding: const EdgeInsets.all(14),
-                                  decoration: BoxDecoration(
-                                    color: Colors.white.withValues(alpha: 0.14),
-                                    borderRadius: BorderRadius.circular(16),
-                                  ),
-                                  child: Text(
-                                    _error!,
-                                    textAlign: TextAlign.center,
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      height: 1.4,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                              const SizedBox(height: 20),
-                              CustomButton(
-                                label: 'Iniciar Sesion',
-                                onPressed: _isSubmitting ? () {} : _handleLogin,
-                                icon: Icons.arrow_forward,
-                                isLoading: _isSubmitting,
-                                backgroundColor: AppColors.primaryBlue,
-                              ),
-                            ],
-                            const SizedBox(height: 20),
-                          ],
-                        ),
-                      ),
-                    ),
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: appTokenController,
+                    obscureText: true,
+                    enableSuggestions: false,
+                    autocorrect: false,
+                    decoration: const InputDecoration(labelText: 'App-Token'),
                   ),
-                  const SizedBox(height: 40),
+                  if (validationError != null) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      validationError!,
+                      style: const TextStyle(color: AppColors.error),
+                    ),
+                  ],
+                  const SizedBox(height: 12),
+                  const Text(
+                    'Usa HTTPS en ambientes reales. HTTP solo se admite para localhost.',
+                    style: TextStyle(fontSize: 12),
+                  ),
                 ],
               ),
             ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: const Text('Cancelar'),
+              ),
+              FilledButton(
+                onPressed: () async {
+                  final rawUrl = serverController.text.trim();
+                  final appToken = appTokenController.text.trim();
+                  final normalized = rawUrl.contains('://')
+                      ? rawUrl
+                      : 'https://$rawUrl';
+                  final uri = Uri.tryParse(normalized);
+                  final isLoopback =
+                      uri?.host == 'localhost' ||
+                      uri?.host == '127.0.0.1' ||
+                      uri?.host == '::1';
+                  if (uri == null ||
+                      !uri.hasScheme ||
+                      uri.host.isEmpty ||
+                      appToken.isEmpty ||
+                      (uri.scheme != 'https' && !isLoopback)) {
+                    setDialogState(() {
+                      validationError =
+                          'Captura una URL HTTPS valida y un App-Token.';
+                    });
+                    return;
+                  }
+                  await GlpiApiService.instance.saveConfig(
+                    current.copyWith(serverUrl: normalized, appToken: appToken),
+                  );
+                  if (dialogContext.mounted) {
+                    Navigator.of(dialogContext).pop();
+                  }
+                },
+                child: const Text('Guardar'),
+              ),
+            ],
           ),
         ),
+      );
+    } finally {
+      serverController.dispose();
+      appTokenController.dispose();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final form = SlideTransition(
+      position: _formSlideAnimation,
+      child: FadeTransition(
+        opacity: _formAnimationController,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 460),
+          child: AppCard(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('Bienvenido', style: theme.textTheme.headlineSmall),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  'Inicia sesión con tus credenciales de GLPI.',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                if (_isLoading)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: AppSpacing.xl),
+                    child: Center(child: CircularProgressIndicator()),
+                  )
+                else ...[
+                  CustomTextField(
+                    label: 'Usuario',
+                    hint: 'Ingresa tu usuario',
+                    controller: _usernameController,
+                    prefixIcon: Icons.person_outline,
+                    keyboardType: TextInputType.text,
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  CustomTextField(
+                    label: 'Contraseña',
+                    hint: 'Ingresa tu contraseña',
+                    controller: _passwordController,
+                    prefixIcon: Icons.lock_outline,
+                    suffixIcon: _obscurePassword
+                        ? Icons.visibility_off_outlined
+                        : Icons.visibility_outlined,
+                    obscureText: _obscurePassword,
+                    onSuffixIconPressed: () =>
+                        setState(() => _obscurePassword = !_obscurePassword),
+                  ),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      onPressed: _isSubmitting ? null : _showConnectionSettings,
+                      icon: const Icon(Icons.settings_ethernet_outlined),
+                      label: const Text('Configurar conexión GLPI'),
+                    ),
+                  ),
+                  if (_error != null) ...[
+                    const SizedBox(height: AppSpacing.xs),
+                    AppStatusChip(
+                      label: appUserSafeError(
+                        _error,
+                        fallback:
+                            'No fue posible iniciar sesión. Verifica tus datos y la conexión.',
+                      ),
+                      icon: Icons.error_outline,
+                      tone: AppStatusTone.error,
+                    ),
+                  ],
+                  const SizedBox(height: AppSpacing.md),
+                  CustomButton(
+                    label: 'Iniciar sesión',
+                    onPressed: _isSubmitting ? () {} : _handleLogin,
+                    icon: Icons.login,
+                    isLoading: _isSubmitting,
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    return Scaffold(
+      body: SafeArea(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final desktop = constraints.maxWidth >= 900;
+            final brand = _LoginBrand(
+              compact: !desktop,
+              animation: _logoScaleAnimation,
+            );
+            if (desktop) {
+              return Row(
+                children: [
+                  Expanded(flex: 5, child: brand),
+                  Expanded(
+                    flex: 6,
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.all(AppSpacing.xxl),
+                      child: Center(child: form),
+                    ),
+                  ),
+                ],
+              );
+            }
+            return SingleChildScrollView(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: Column(
+                children: [
+                  brand,
+                  const SizedBox(height: AppSpacing.lg),
+                  form,
+                ],
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class _LoginBrand extends StatelessWidget {
+  const _LoginBrand({required this.compact, required this.animation});
+
+  final bool compact;
+  final Animation<double> animation;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final foreground = compact ? scheme.onSurface : Colors.white;
+    final content = ScaleTransition(
+      scale: animation,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: compact ? 64 : 88,
+            height: compact ? 64 : 88,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: compact
+                  ? scheme.primaryContainer
+                  : Colors.white.withValues(alpha: .12),
+              borderRadius: AppRadius.largeBorder,
+              border: Border.all(color: Colors.white.withValues(alpha: .18)),
+            ),
+            child: Icon(
+              Icons.inventory_2_outlined,
+              size: compact ? 32 : 44,
+              color: compact ? scheme.primary : Colors.white,
+            ),
+          ),
+          SizedBox(height: compact ? AppSpacing.sm : AppSpacing.lg),
+          Text(
+            'InventoryFront',
+            style:
+                (compact
+                        ? Theme.of(context).textTheme.titleLarge
+                        : Theme.of(context).textTheme.displayMedium)
+                    ?.copyWith(color: foreground),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            'Gestión corporativa de activos y resguardos',
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: compact
+                  ? scheme.onSurfaceVariant
+                  : Colors.white.withValues(alpha: .8),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (compact) return content;
+    return ColoredBox(
+      color: AppColors.primaryDark,
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.xxl),
+        child: Center(child: content),
       ),
     );
   }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../services/index.dart';
 import '../themes/app_colors.dart';
+import '../widgets/index.dart';
 
 class GlpiSyncScreen extends StatefulWidget {
   const GlpiSyncScreen({super.key});
@@ -32,21 +33,28 @@ class _GlpiSyncScreenState extends State<GlpiSyncScreen> {
       await _glpiService.init();
       final assets = await _glpiService.getAssets();
       setState(() {
-        _assets = assets.map((asset) => {
-          'id': asset.id.toString(),
-          'name': asset.name,
-          'serial': asset.serial ?? '',
-          'location': asset.location ?? '',
-          'description': asset.description ?? '',
-        }).toList();
+        _assets = assets
+            .map(
+              (asset) => {
+                'id': asset.id.toString(),
+                'name': asset.name,
+                'serial': asset.serial ?? '',
+                'location': asset.location ?? '',
+                'description': asset.description ?? '',
+              },
+            )
+            .toList();
         _status = 'Sincronizados ${_assets.length} assets';
       });
-    } catch (e) {
+    } catch (_) {
       setState(() {
-        _status = 'Error: $e';
+        _status = 'No fue posible conectar con GLPI';
       });
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error: $e'), backgroundColor: AppColors.error),
+        const SnackBar(
+          content: Text('No fue posible sincronizar los activos.'),
+          backgroundColor: AppColors.error,
+        ),
       );
     } finally {
       setState(() => _isLoading = false);
@@ -72,7 +80,7 @@ class _GlpiSyncScreenState extends State<GlpiSyncScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Sync GLPI'),
+        title: const Text('Sincronización'),
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh),
@@ -80,72 +88,88 @@ class _GlpiSyncScreenState extends State<GlpiSyncScreen> {
           ),
         ],
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+      body: AppPageList(
+        children: [
+          const AppHeroHeader(
+            title: 'Centro de sincronización',
+            subtitle:
+                'Consulta la conectividad y actualiza los activos de GLPI.',
+            icon: Icons.sync_outlined,
+          ),
+          const SizedBox(height: 16),
+          AppCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                AppSectionHeader(
+                  title: 'Estado GLPI',
+                  icon: Icons.cloud_outlined,
+                  trailing: AppStatusChip(
+                    label: _isLoading
+                        ? 'Sincronizando'
+                        : _status.startsWith('No fue')
+                        ? 'Error'
+                        : 'Sincronizado',
+                    icon: _isLoading
+                        ? Icons.sync_outlined
+                        : _status.startsWith('No fue')
+                        ? Icons.error_outline
+                        : Icons.cloud_done_outlined,
+                    tone: _isLoading
+                        ? AppStatusTone.primary
+                        : _status.startsWith('No fue')
+                        ? AppStatusTone.error
+                        : AppStatusTone.success,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Text(_status),
+                if (_isLoading) ...[
+                  const SizedBox(height: 12),
+                  const LinearProgressIndicator(),
+                ],
+                const SizedBox(height: 16),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
                   children: [
-                    Row(
-                      children: [
-                        const Icon(Icons.sync_alt, color: AppColors.primaryBlue),
-                        const SizedBox(width: 8),
-                        Text(
-                          'Estado GLPI',
-                          style: Theme.of(context).textTheme.titleLarge,
-                        ),
-                      ],
+                    FilledButton.icon(
+                      icon: const Icon(Icons.sync),
+                      label: const Text('Sincronizar activos'),
+                      onPressed: _isLoading ? null : _loadAssets,
                     ),
-                    const SizedBox(height: 8),
-                    Text(_status, style: const TextStyle(fontSize: 16)),
-                    const SizedBox(height: 16),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: ElevatedButton.icon(
-                            icon: const Icon(Icons.sync),
-                            label: const Text('Sync Assets'),
-                            onPressed: _isLoading ? null : _loadAssets,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        ElevatedButton.icon(
-                          icon: const Icon(Icons.clear),
-                          label: const Text('Clear Config'),
-                          style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
-                          onPressed: _clearConfig,
-                        ),
-                      ],
+                    OutlinedButton.icon(
+                      icon: const Icon(Icons.delete_outline),
+                      label: const Text('Borrar configuración'),
+                      onPressed: _clearConfig,
                     ),
                   ],
                 ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          if (_assets.isEmpty && !_isLoading)
+            const AppStateView(
+              icon: Icons.cloud_queue_outlined,
+              title: 'Sin activos sincronizados',
+              message: 'Usa “Sincronizar activos” para cargar el inventario.',
+            )
+          else
+            for (final asset in _assets)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: AppCard(
+                  child: ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.inventory_2_outlined),
+                    title: Text(asset['name']),
+                    subtitle: Text('Serie: ${asset['serial']}'),
+                    trailing: Text('#${asset['id']}'),
+                  ),
+                ),
               ),
-            ),
-            const SizedBox(height: 16),
-            Expanded(
-              child: _assets.isEmpty
-                  ? const Center(child: Text('No assets - presiona Sync'))
-                  : ListView.builder(
-                      itemCount: _assets.length,
-                      itemBuilder: (context, index) {
-                        final asset = _assets[index];
-                        return Card(
-                          child: ListTile(
-                            title: Text(asset['name']),
-                            subtitle: Text('Serial: ${asset['serial']}'),
-                            trailing: Text('#${asset['id']}'),
-                          ),
-                        );
-                      },
-                    ),
-            ),
-          ],
-        ),
+        ],
       ),
     );
   }

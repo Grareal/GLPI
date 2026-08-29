@@ -7,8 +7,11 @@ import 'package:flutter/material.dart';
 
 import '../models/glpi_models.dart';
 import '../services/glpi_api_service.dart';
+import '../services/glpi_receipt_sync_gateway.dart';
 import '../services/glpi_tickets_repository.dart';
+import '../services/receipt_document_integrity_service.dart';
 import '../themes/app_colors.dart';
+import '../themes/app_tokens.dart';
 import '../widgets/index.dart';
 import '../routes/app_routes.dart';
 
@@ -24,9 +27,13 @@ class _GlpiReceiptsScreenState extends State<GlpiReceiptsScreen> {
   Timer? _searchDebounce;
 
   bool _loading = false;
+  bool _loadingMore = false;
   String? _error;
   List<ResguardoRecord> _resguardos = const [];
   bool _hasSearched = false;
+  int _page = 1;
+  int _total = 0;
+  bool _hasMore = false;
 
   bool get _canManage {
     final session = GlpiApiService.instance.session.value;
@@ -37,6 +44,7 @@ class _GlpiReceiptsScreenState extends State<GlpiReceiptsScreen> {
   void initState() {
     super.initState();
     _searchController.addListener(_onSearchListener);
+    unawaited(_loadCachedThenRemote());
   }
 
   @override
@@ -48,32 +56,52 @@ class _GlpiReceiptsScreenState extends State<GlpiReceiptsScreen> {
   }
 
   void _onSearchListener() {
-    if (_hasSearched) {
-      setState(() {});
-      return;
-    }
     _searchDebounce?.cancel();
     _searchDebounce = Timer(const Duration(milliseconds: 400), () {
-      if (!_hasSearched && _searchController.text.trim().isNotEmpty) {
-        _loadResguardos();
-      }
+      _loadResguardos();
     });
   }
 
-  Future<void> _loadResguardos() async {
+  Future<void> _loadCachedThenRemote() async {
+    final cached = await GlpiTicketsRepository.instance.fetchCachedResguardos();
+    if (mounted && cached.isNotEmpty) {
+      setState(() {
+        _resguardos = cached.take(25).toList(growable: false);
+        _total = cached.length;
+        _hasSearched = true;
+      });
+    }
+    await _loadResguardos();
+  }
+
+  Future<void> _loadResguardos({bool loadMore = false}) async {
+    if (loadMore && (_loadingMore || !_hasMore)) return;
     setState(() {
-      _loading = true;
+      if (loadMore) {
+        _loadingMore = true;
+      } else {
+        _loading = _resguardos.isEmpty;
+      }
       _error = null;
     });
 
     try {
-      final records = await GlpiTicketsRepository.instance.fetchResguardos(
-        forceRefresh: true,
+      final targetPage = loadMore ? _page + 1 : 1;
+      final result = await GlpiTicketsRepository.instance.fetchResguardosPage(
+        page: targetPage,
+        pageSize: 25,
+        search: _searchController.text,
       );
       if (!mounted) return;
       setState(() {
-        _resguardos = records;
+        _resguardos = loadMore
+            ? <ResguardoRecord>[..._resguardos, ...result.items]
+            : result.items;
+        _page = result.page;
+        _total = result.total;
+        _hasMore = result.hasMore;
         _loading = false;
+        _loadingMore = false;
         _hasSearched = true;
       });
     } catch (error) {
@@ -81,6 +109,7 @@ class _GlpiReceiptsScreenState extends State<GlpiReceiptsScreen> {
       setState(() {
         _error = error.toString();
         _loading = false;
+        _loadingMore = false;
         _hasSearched = true;
       });
     }
@@ -232,7 +261,7 @@ class _GlpiReceiptsScreenState extends State<GlpiReceiptsScreen> {
                         padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
                           color: AppColors.primaryBlue.withValues(alpha: 0.05),
-                          borderRadius: BorderRadius.circular(16),
+                          borderRadius: AppRadius.largeBorder,
                           border: Border.all(
                             color: AppColors.primaryBlue.withValues(alpha: 0.1),
                           ),
@@ -303,7 +332,9 @@ class _GlpiReceiptsScreenState extends State<GlpiReceiptsScreen> {
                                 if (!context.mounted) return;
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
-                                    content: Text(error.toString()),
+                                    content: Text(
+                                      appUserSafeError(error.toString()),
+                                    ),
                                     backgroundColor: AppColors.error,
                                   ),
                                 );
@@ -327,39 +358,80 @@ class _GlpiReceiptsScreenState extends State<GlpiReceiptsScreen> {
     }
   }
 
-  Future<void> _deleteResguardo(ResguardoRecord record) async {
+  Future<void> _cancelResguardo(ResguardoRecord record) async {
     if (!_canManage) return;
 
-    final confirmed = await showDialog<bool>(
+    final formKey = GlobalKey<FormState>();
+    final reasonController = TextEditingController();
+    final reason = await showDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Eliminar resguardo'),
-        content: Text('Se eliminara el resguardo ${record.code}.'),
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Anular resguardo'),
+        content: Form(
+          key: formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'El resguardo ${record.code} seguira consultable. Las asignaciones de activos no se modificaran automaticamente.',
+              ),
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: reasonController,
+                autofocus: true,
+                minLines: 2,
+                maxLines: 4,
+                decoration: const InputDecoration(
+                  labelText: 'Motivo obligatorio',
+                  border: OutlineInputBorder(),
+                ),
+                validator: (value) => value == null || value.trim().isEmpty
+                    ? 'Captura el motivo de anulacion.'
+                    : null,
+              ),
+            ],
+          ),
+        ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancelar'),
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Volver'),
           ),
           TextButton(
-            onPressed: () => Navigator.pop(context, true),
+            onPressed: () {
+              if (formKey.currentState?.validate() != true) return;
+              Navigator.pop(dialogContext, reasonController.text.trim());
+            },
             child: const Text(
-              'Eliminar',
+              'Anular',
               style: TextStyle(color: AppColors.error),
             ),
           ),
         ],
       ),
     );
+    reasonController.dispose();
 
-    if (confirmed != true) return;
+    if (reason == null || reason.isEmpty) return;
 
     try {
-      await GlpiTicketsRepository.instance.deleteTicket(record.ticket.id);
+      final currentSession = GlpiApiService.instance.session.value;
+      final actor = currentSession?.displayName.isNotEmpty == true
+          ? currentSession!.displayName
+          : currentSession?.loginName ?? 'Usuario GLPI';
+      await GlpiTicketsRepository.instance.cancelResguardo(
+        record: record,
+        reason: reason,
+        actor: actor,
+      );
       if (!mounted) return;
       await _loadResguardos();
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Resguardo eliminado correctamente.'),
+          content: Text(
+            'Resguardo anulado; el original permanece consultable.',
+          ),
           backgroundColor: AppColors.success,
         ),
       );
@@ -367,7 +439,7 @@ class _GlpiReceiptsScreenState extends State<GlpiReceiptsScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(error.toString()),
+          content: Text(appUserSafeError(error.toString())),
           backgroundColor: AppColors.error,
         ),
       );
@@ -379,7 +451,7 @@ class _GlpiReceiptsScreenState extends State<GlpiReceiptsScreen> {
 
     final result = await FilePicker.pickFiles(
       type: FileType.custom,
-      allowedExtensions: ['pdf', 'png', 'jpg', 'jpeg'],
+      allowedExtensions: ['pdf'],
       withData: true,
     );
 
@@ -422,13 +494,42 @@ class _GlpiReceiptsScreenState extends State<GlpiReceiptsScreen> {
     setState(() => _loading = true);
 
     try {
-      // Subir archivo a GLPI
-      await GlpiApiService.instance.uploadDocument(
-        itemType: 'Ticket',
-        itemId: record.ticket.id,
+      final sha256 = ReceiptDocumentIntegrityService.sha256Hex(bytes);
+      final documentName = '${record.code} | SIGNED_UPLOAD $sha256';
+      final existing = await GlpiApiService.instance.searchItemsByCriteria(
+        'Document',
+        fieldId: 1,
+        value: sha256,
+      );
+      int? documentId;
+      for (final item in existing) {
+        if (!item.values.any((value) => value.toString().contains(sha256))) {
+          continue;
+        }
+        documentId = int.tryParse((item['id'] ?? item['2']).toString());
+        if (documentId != null) break;
+      }
+      documentId ??= await GlpiApiService.instance.createDocument(
         filename: file.name,
         bytes: bytes,
+        name: documentName,
+        comment: 'SHA256=$sha256; SOURCE=SIGNED_UPLOAD',
       );
+      final gateway = GlpiReceiptSyncGateway();
+      final targets = <(String, int)>[
+        ('Ticket', record.ticket.id),
+        ('User', userId),
+        ...record.assetLinks
+            .where((asset) => asset.assetId > 0)
+            .map((asset) => (asset.itemType, asset.assetId)),
+      ];
+      for (final target in targets) {
+        await gateway.ensureDocumentLinked(
+          documentId: documentId,
+          itemType: target.$1,
+          itemId: target.$2,
+        );
+      }
 
       // Actualizar estatus del ticket
       await GlpiTicketsRepository.instance.updateResguardo(
@@ -442,7 +543,10 @@ class _GlpiReceiptsScreenState extends State<GlpiReceiptsScreen> {
         company: record.company,
         approvedBy: record.approvedBy,
         returnDate: record.returnDate,
-        observations: record.observations,
+        observations: [
+          record.observations,
+          'PDF SHA-256: $sha256',
+        ].where((value) => value.trim().isNotEmpty).join('\n'),
         signatureStatus: SignatureStatus.signed, // Estatus cambia a firmado
         receiptStatus: ReceiptStatus.signedDocumentUploaded,
       );
@@ -541,7 +645,10 @@ class _GlpiReceiptsScreenState extends State<GlpiReceiptsScreen> {
       if (!mounted) return;
       setState(() => _loading = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('$error'), backgroundColor: AppColors.error),
+        SnackBar(
+          content: Text(appUserSafeError(error.toString())),
+          backgroundColor: AppColors.error,
+        ),
       );
     }
   }
@@ -558,6 +665,7 @@ class _GlpiReceiptsScreenState extends State<GlpiReceiptsScreen> {
           IconButton(
             onPressed: _loadResguardos,
             icon: const Icon(Icons.refresh),
+            tooltip: 'Actualizar resguardos',
           ),
         ],
       ),
@@ -578,7 +686,7 @@ class _GlpiReceiptsScreenState extends State<GlpiReceiptsScreen> {
       body: AnimatedBackground(
         child: RefreshIndicator(
           onRefresh: _loadResguardos,
-          child: ListView(
+          child: AppPageList(
             padding: const EdgeInsets.all(16),
             children: [
               const AppHeroHeader(
@@ -594,7 +702,7 @@ class _GlpiReceiptsScreenState extends State<GlpiReceiptsScreen> {
                   children: [
                     AppHeaderBadge(
                       icon: Icons.assignment_outlined,
-                      label: '${_resguardos.length} resguardos',
+                      label: '$_total resguardos',
                     ),
                     AppHeaderBadge(
                       icon: Icons.warning_amber_outlined,
@@ -627,18 +735,16 @@ class _GlpiReceiptsScreenState extends State<GlpiReceiptsScreen> {
               ),
               const SizedBox(height: 16),
               if (_loading)
-                const Center(
-                  child: Padding(
-                    padding: EdgeInsets.all(24),
-                    child: CircularProgressIndicator(),
-                  ),
-                )
+                const AppSkeletonList()
               else if (_error != null)
                 _ReceiptEmptyState(
                   icon: Icons.error_outline,
                   color: AppColors.error,
                   title: 'No fue posible cargar resguardos',
-                  message: _error!,
+                  message: appUserSafeError(
+                    _error,
+                    fallback: 'Revisa la conexión e inténtalo nuevamente.',
+                  ),
                 )
               else if (!_hasSearched)
                 _ReceiptEmptyState(
@@ -664,12 +770,33 @@ class _GlpiReceiptsScreenState extends State<GlpiReceiptsScreen> {
                       record: record,
                       canManage: _canManage,
                       onEdit: () => _editResguardo(record),
-                      onDelete: () => _deleteResguardo(record),
+                      onCancel: () => _cancelResguardo(record),
                       onUploadSignature: () => _uploadSignatureDocument(record),
                       onReturn: () => _returnResguardo(record),
                     ),
                   ),
                 ),
+              if (_hasMore) ...[
+                const SizedBox(height: 4),
+                Center(
+                  child: OutlinedButton.icon(
+                    onPressed: _loadingMore
+                        ? null
+                        : () => _loadResguardos(loadMore: true),
+                    icon: _loadingMore
+                        ? const SizedBox.square(
+                            dimension: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.expand_more),
+                    label: Text(
+                      _loadingMore
+                          ? 'Cargando...'
+                          : 'Cargar 25 mas (${_resguardos.length} de $_total)',
+                    ),
+                  ),
+                ),
+              ],
             ],
           ),
         ),
@@ -683,7 +810,7 @@ class _ReceiptCard extends StatelessWidget {
     required this.record,
     required this.canManage,
     required this.onEdit,
-    required this.onDelete,
+    required this.onCancel,
     required this.onUploadSignature,
     required this.onReturn,
   });
@@ -691,190 +818,185 @@ class _ReceiptCard extends StatelessWidget {
   final ResguardoRecord record;
   final bool canManage;
   final VoidCallback onEdit;
-  final VoidCallback onDelete;
+  final VoidCallback onCancel;
   final VoidCallback onUploadSignature;
   final VoidCallback onReturn;
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return AppCard(
       onTap: () {
         Navigator.of(
           context,
         ).pushNamed(AppRoutes.receiptDetail, arguments: record);
       },
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: Theme.of(context).cardColor,
-          borderRadius: BorderRadius.circular(20),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        record.code,
-                        style: const TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w800,
-                        ),
+      semanticLabel: '${record.code}, ${record.ticket.requester}',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      record.code,
+                      style: const TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
                       ),
-                      const SizedBox(height: 4),
-                      Text(record.ticket.requester),
-                    ],
-                  ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(record.ticket.requester),
+                  ],
                 ),
-                if (canManage)
-                  PopupMenuButton<String>(
-                    onSelected: (value) {
-                      if (value == 'edit') onEdit();
-                      if (value == 'delete') onDelete();
-                      if (value == 'upload') onUploadSignature();
-                      if (value == 'return') onReturn();
-                    },
-                    itemBuilder: (context) => [
-                      if (record.signatureStatus == SignatureStatus.pending)
-                        const PopupMenuItem(
-                          value: 'upload',
-                          child: Text(
-                            'Adjuntar doc. firmado',
-                            style: TextStyle(color: AppColors.primaryBlue),
-                          ),
-                        ),
-                      if (!record.isReturned)
-                        const PopupMenuItem(
-                          value: 'return',
-                          child: Text('Registrar devolucion'),
-                        ),
-                      const PopupMenuItem(value: 'edit', child: Text('Editar')),
+              ),
+              if (canManage)
+                PopupMenuButton<String>(
+                  onSelected: (value) {
+                    if (value == 'edit') onEdit();
+                    if (value == 'cancel') onCancel();
+                    if (value == 'upload') onUploadSignature();
+                    if (value == 'return') onReturn();
+                  },
+                  itemBuilder: (context) => [
+                    if (record.signatureStatus == SignatureStatus.pending)
                       const PopupMenuItem(
-                        value: 'delete',
-                        child: Text('Eliminar'),
+                        value: 'upload',
+                        child: Text(
+                          'Adjuntar doc. firmado',
+                          style: TextStyle(color: AppColors.primaryBlue),
+                        ),
                       ),
-                    ],
-                  ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 8,
-                  ),
-                  decoration: BoxDecoration(
-                    color: record.signatureStatus == SignatureStatus.signed
-                        ? AppColors.success.withValues(alpha: 0.15)
-                        : AppColors.warning.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        record.signatureStatus == SignatureStatus.signed
-                            ? Icons.check_circle_outline
-                            : Icons.pending_actions_outlined,
-                        size: 16,
+                    if (!record.isReturned)
+                      const PopupMenuItem(
+                        value: 'return',
+                        child: Text('Registrar devolucion'),
+                      ),
+                    const PopupMenuItem(value: 'edit', child: Text('Editar')),
+                    if (record.receiptStatus != ReceiptStatus.cancelled)
+                      const PopupMenuItem(
+                        value: 'cancel',
+                        child: Text(
+                          'Anular',
+                          style: TextStyle(color: AppColors.error),
+                        ),
+                      ),
+                  ],
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: record.signatureStatus == SignatureStatus.signed
+                      ? AppColors.success.withValues(alpha: 0.15)
+                      : AppColors.warning.withValues(alpha: 0.15),
+                  borderRadius: AppRadius.mediumBorder,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      record.signatureStatus == SignatureStatus.signed
+                          ? Icons.check_circle_outline
+                          : Icons.pending_actions_outlined,
+                      size: 16,
+                      color: record.signatureStatus == SignatureStatus.signed
+                          ? AppColors.success
+                          : AppColors.warning,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      record.signatureStatus == SignatureStatus.signed
+                          ? 'Firmado'
+                          : 'Firma pendiente',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
                         color: record.signatureStatus == SignatureStatus.signed
                             ? AppColors.success
                             : AppColors.warning,
                       ),
-                      const SizedBox(width: 6),
-                      Text(
-                        record.signatureStatus == SignatureStatus.signed
-                            ? 'Firmado'
-                            : 'Firma pendiente',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w700,
-                          color:
-                              record.signatureStatus == SignatureStatus.signed
-                              ? AppColors.success
-                              : AppColors.warning,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 8,
-                  ),
-                  decoration: BoxDecoration(
-                    color: _statusColor(record).withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Text(
-                    record.isOverdue
-                        ? 'Vencido'
-                        : record.isDueSoon
-                        ? 'Por vencer'
-                        : record.receiptStatus.label,
-                    style: TextStyle(
-                      fontWeight: FontWeight.w700,
-                      color: _statusColor(record),
                     ),
-                  ),
+                  ],
                 ),
-                _ReceiptBadge(label: 'Movimiento', value: record.movementType),
-                _ReceiptBadge(label: 'Prestamo', value: record.loanType),
-                _ReceiptBadge(
-                  label: 'Ubicacion',
-                  value: record.location.isEmpty ? 'N/D' : record.location,
-                ),
-                _ReceiptBadge(
-                  label: 'Empresa',
-                  value: record.company.isEmpty ? 'N/D' : record.company,
-                ),
-                _ReceiptBadge(
-                  label: 'Fecha',
-                  value: record.ticket.date.isEmpty
-                      ? 'N/D'
-                      : record.ticket.date,
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Text(
-              'Activos:',
-              style: TextStyle(
-                color: Theme.of(context).textTheme.bodySmall?.color,
-                fontWeight: FontWeight.w700,
               ),
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: record.assetLinks
-                  .map(
-                    (asset) => Chip(
-                      label: Text(
-                        asset.inventoryNumber.isNotEmpty
-                            ? '${asset.typeLabel}: ${asset.name} (${asset.inventoryNumber})'
-                            : '${asset.typeLabel}: ${asset.name}',
-                      ),
-                    ),
-                  )
-                  .toList(),
-            ),
-            if (record.observations.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              Text(record.observations),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: _statusColor(record).withValues(alpha: 0.15),
+                  borderRadius: AppRadius.mediumBorder,
+                ),
+                child: Text(
+                  record.isOverdue
+                      ? 'Vencido'
+                      : record.isDueSoon
+                      ? 'Por vencer'
+                      : record.receiptStatus.label,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: _statusColor(record),
+                  ),
+                ),
+              ),
+              _ReceiptBadge(label: 'Movimiento', value: record.movementType),
+              _ReceiptBadge(label: 'Prestamo', value: record.loanType),
+              _ReceiptBadge(
+                label: 'Ubicacion',
+                value: record.location.isEmpty ? 'N/D' : record.location,
+              ),
+              _ReceiptBadge(
+                label: 'Empresa',
+                value: record.company.isEmpty ? 'N/D' : record.company,
+              ),
+              _ReceiptBadge(
+                label: 'Fecha',
+                value: record.ticket.date.isEmpty ? 'N/D' : record.ticket.date,
+              ),
             ],
+          ),
+          const SizedBox(height: 12),
+          Text(
+            'Activos:',
+            style: TextStyle(
+              color: Theme.of(context).textTheme.bodySmall?.color,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: record.assetLinks
+                .map(
+                  (asset) => Chip(
+                    label: Text(
+                      asset.inventoryNumber.isNotEmpty
+                          ? '${asset.typeLabel}: ${asset.name} (${asset.inventoryNumber})'
+                          : '${asset.typeLabel}: ${asset.name}',
+                    ),
+                  ),
+                )
+                .toList(),
+          ),
+          if (record.observations.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Text(record.observations),
           ],
-        ),
+        ],
       ),
     );
   }
@@ -899,14 +1021,7 @@ class _ReceiptBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      decoration: BoxDecoration(
-        color: AppColors.primaryBlue.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Text('$label: $value'),
-    );
+    return AppStatusChip(label: '$label: $value', compact: true);
   }
 }
 
@@ -922,7 +1037,7 @@ class _ResguardoNotice extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: AppRadius.largeBorder,
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -963,21 +1078,13 @@ class _ReceiptEmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(22),
-      ),
-      child: Column(
-        children: [
-          Icon(icon, color: color, size: 40),
-          const SizedBox(height: 12),
-          Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
-          const SizedBox(height: 8),
-          Text(message, textAlign: TextAlign.center),
-        ],
-      ),
+    return AppStateView(
+      icon: icon,
+      title: title,
+      message: message,
+      tone: color == AppColors.error
+          ? AppStatusTone.error
+          : AppStatusTone.neutral,
     );
   }
 }

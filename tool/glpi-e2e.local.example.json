@@ -1,0 +1,6 @@
+{
+  "baseUrl": "http://localhost:8081",
+  "username": "inventory_admin",
+  "appToken": "REPLACE_LOCALLY",
+  "password": "REPLACE_LOCALLY"
+}

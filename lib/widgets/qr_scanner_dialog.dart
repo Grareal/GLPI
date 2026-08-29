@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../themes/app_colors.dart';
+import '../themes/app_tokens.dart';
 
 Future<String?> showQrScannerDialog(
   BuildContext context, {
@@ -11,21 +12,110 @@ Future<String?> showQrScannerDialog(
   return showDialog<String>(
     context: context,
     barrierDismissible: true,
-    builder: (context) => _QrScannerDialog(
-      title: title,
-      subtitle: subtitle,
-    ),
+    builder: (context) => _QrScannerDialog(title: title, subtitle: subtitle),
   );
+}
+
+Future<List<String>?> showMultiQrScannerDialog(
+  BuildContext context, {
+  String title = 'Escaneo múltiple',
+}) {
+  return showDialog<List<String>>(
+    context: context,
+    barrierDismissible: false,
+    builder: (_) => _MultiQrScannerDialog(title: title),
+  );
+}
+
+class MultiScanAccumulator {
+  MultiScanAccumulator({this.cooldown = const Duration(milliseconds: 1200)});
+
+  final Duration cooldown;
+  final Set<String> _values = {};
+  final Map<String, DateTime> _lastSeen = {};
+
+  List<String> get values => List.unmodifiable(_values);
+
+  bool add(String raw, DateTime now) {
+    final value = raw.trim();
+    if (value.isEmpty) return false;
+    final previous = _lastSeen[value];
+    _lastSeen[value] = now;
+    if (previous != null && now.difference(previous) < cooldown) return false;
+    return _values.add(value);
+  }
+}
+
+class _MultiQrScannerDialog extends StatefulWidget {
+  const _MultiQrScannerDialog({required this.title});
+
+  final String title;
+
+  @override
+  State<_MultiQrScannerDialog> createState() => _MultiQrScannerDialogState();
+}
+
+class _MultiQrScannerDialogState extends State<_MultiQrScannerDialog> {
+  final MobileScannerController _controller = MobileScannerController();
+  final MultiScanAccumulator _accumulator = MultiScanAccumulator();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _detect(BarcodeCapture capture) {
+    var changed = false;
+    final now = DateTime.now();
+    for (final barcode in capture.barcodes) {
+      changed = _accumulator.add(barcode.rawValue ?? '', now) || changed;
+    }
+    if (changed && mounted) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(widget.title),
+      content: SizedBox(
+        width: 480,
+        height: 480,
+        child: Column(
+          children: [
+            Text('${_accumulator.values.length} activos agregados'),
+            const SizedBox(height: 10),
+            Expanded(
+              child: ClipRRect(
+                borderRadius: AppRadius.largeBorder,
+                child: MobileScanner(
+                  controller: _controller,
+                  onDetect: _detect,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancelar'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, _accumulator.values),
+          child: const Text('Terminar'),
+        ),
+      ],
+    );
+  }
 }
 
 class _QrScannerDialog extends StatefulWidget {
   final String title;
   final String subtitle;
 
-  const _QrScannerDialog({
-    required this.title,
-    required this.subtitle,
-  });
+  const _QrScannerDialog({required this.title, required this.subtitle});
 
   @override
   State<_QrScannerDialog> createState() => _QrScannerDialogState();
@@ -47,10 +137,7 @@ class _QrScannerDialogState extends State<_QrScannerDialog> {
     final value = capture.barcodes
         .map((barcode) => barcode.rawValue?.trim())
         .whereType<String>()
-        .firstWhere(
-          (code) => code.isNotEmpty,
-          orElse: () => '',
-        );
+        .firstWhere((code) => code.isNotEmpty, orElse: () => '');
 
     if (value.isEmpty) return;
 
@@ -72,16 +159,11 @@ class _QrScannerDialogState extends State<_QrScannerDialog> {
         constraints: const BoxConstraints(maxWidth: 520, maxHeight: 680),
         child: Container(
           decoration: BoxDecoration(
-            color: Theme.of(context).dialogTheme.backgroundColor ??
+            color:
+                Theme.of(context).dialogTheme.backgroundColor ??
                 Theme.of(context).cardColor,
-            borderRadius: BorderRadius.circular(24),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.22),
-                blurRadius: 30,
-                offset: const Offset(0, 16),
-              ),
-            ],
+            borderRadius: AppRadius.largeBorder,
+            border: Border.all(color: Theme.of(context).colorScheme.outline),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -90,16 +172,9 @@ class _QrScannerDialogState extends State<_QrScannerDialog> {
                 padding: const EdgeInsets.fromLTRB(20, 20, 12, 20),
                 decoration: BoxDecoration(
                   borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(24),
+                    top: Radius.circular(AppRadius.large),
                   ),
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      AppColors.primaryBlue,
-                      AppColors.secondaryBlue.withValues(alpha: 0.92),
-                    ],
-                  ),
+                  color: Theme.of(context).colorScheme.primary,
                 ),
                 child: Row(
                   children: [
@@ -108,7 +183,7 @@ class _QrScannerDialogState extends State<_QrScannerDialog> {
                       height: 46,
                       decoration: BoxDecoration(
                         color: Colors.white.withValues(alpha: 0.16),
-                        borderRadius: BorderRadius.circular(14),
+                        borderRadius: AppRadius.mediumBorder,
                       ),
                       child: const Icon(
                         Icons.qr_code_scanner_rounded,
@@ -157,10 +232,14 @@ class _QrScannerDialogState extends State<_QrScannerDialog> {
                         decoration: BoxDecoration(
                           color: isDark
                               ? const Color(0xFF111826)
-                              : Colors.grey[50],
-                          borderRadius: BorderRadius.circular(18),
+                              : Theme.of(
+                                  context,
+                                ).colorScheme.surfaceContainerLow,
+                          borderRadius: AppRadius.largeBorder,
                           border: Border.all(
-                            color: AppColors.primaryBlue.withValues(alpha: 0.10),
+                            color: AppColors.primaryBlue.withValues(
+                              alpha: 0.10,
+                            ),
                           ),
                         ),
                         child: Row(
@@ -177,10 +256,9 @@ class _QrScannerDialogState extends State<_QrScannerDialog> {
                                 style: TextStyle(
                                   fontSize: 12,
                                   height: 1.35,
-                                  color: Theme.of(context)
-                                      .textTheme
-                                      .bodyMedium
-                                      ?.color,
+                                  color: Theme.of(
+                                    context,
+                                  ).textTheme.bodyMedium?.color,
                                 ),
                               ),
                             ),
@@ -190,7 +268,7 @@ class _QrScannerDialogState extends State<_QrScannerDialog> {
                       const SizedBox(height: 18),
                       Expanded(
                         child: ClipRRect(
-                          borderRadius: BorderRadius.circular(22),
+                          borderRadius: AppRadius.largeBorder,
                           child: Stack(
                             fit: StackFit.expand,
                             children: [
@@ -204,7 +282,7 @@ class _QrScannerDialogState extends State<_QrScannerDialog> {
                                     color: Colors.white.withValues(alpha: 0.8),
                                     width: 2,
                                   ),
-                                  borderRadius: BorderRadius.circular(22),
+                                  borderRadius: AppRadius.largeBorder,
                                 ),
                               ),
                               Center(
@@ -212,7 +290,7 @@ class _QrScannerDialogState extends State<_QrScannerDialog> {
                                   width: 210,
                                   height: 210,
                                   decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(24),
+                                    borderRadius: AppRadius.largeBorder,
                                     border: Border.all(
                                       color: AppColors.primaryLight,
                                       width: 3,

@@ -1,6 +1,14 @@
-# Inventory Management — Flutter + GLPI
+# InventoryFront — Flutter + GLPI
 
 App Flutter de gestión de resguardos de activos TI integrada con [GLPI](https://glpi-project.org/) vía REST API.
+
+> Estado auditado (2026-08-16): la aplicación tiene implementación parcial y no debe considerarse lista para producción. La integración crítica read/write y recovery fue validada contra GLPI 11.0.8; atomicidad/idempotencia global/outbox siguen requiriendo BFF/plugin. Consulta [AUDITORIA_REQUISITOS.md](AUDITORIA_REQUISITOS.md), [ISSUES_FOUND.md](ISSUES_FOUND.md) y [PERFORMANCE_AUDIT.md](PERFORMANCE_AUDIT.md).
+
+Fase 6 cierra con evidencia RF-15, RF-21 y RF-31; clasifica los 51 parciales de entrada y deja el contrato técnico —sin implementación— en [BFF_DESIGN.md](BFF_DESIGN.md). La regresión local aprobó 55 pruebas, analyze sin errores/warnings y build web release; las UAT ampliadas de perfil limitado/catálogos quedaron preparadas pero no ejecutadas sin secretos locales.
+
+Fase 5 redujo la sincronización completa de una muestra baseline de 12.158 s a 5.067 / 5.601 / 8.498 s (min/mediana/max, tres UAT). El resguardo/PDF/firmas se guardan localmente antes de sincronizar, la pantalla de usuarios usa `/search/User` paginado y el splash ya no contiene espera fija.
+
+La fase visual/UX consolida una identidad azul petróleo, Material 3, responsive, modo oscuro, estados accesibles y componentes compartidos sin cambiar la integración ni la lógica. Consulta [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) y las capturas automatizadas en `test/goldens/`.
 
 ## ¿Qué hace?
 
@@ -19,7 +27,8 @@ App Flutter de gestión de resguardos de activos TI integrada con [GLPI](https:/
 ## Requisitos previos
 
 - [Flutter SDK](https://docs.flutter.dev/get-started/install) 3.11+
-- Un servidor **GLPI 10.x** con la Legacy REST API habilitada
+- Android 6.0 / API 23 o posterior para almacenamiento seguro
+- Un servidor **GLPI 11.0.8** con la Legacy REST API habilitada (versión UAT validada)
 - (Opcional) XAMPP con MariaDB 10.6+ para correr GLPI localmente
 
 ---
@@ -74,29 +83,15 @@ Listen 8081
 
 ## Configurar la app
 
-Edita `lib/models/glpi_models.dart` y `lib/services/glpi_config.dart` con los datos de tu servidor:
+No edites el código para insertar tokens. Configura URL, App-Token y, si aplica, User-Token desde **Configuración → Servidor GLPI**. App/User Token y contraseña SMTP se guardan con `flutter_secure_storage` (Android Keystore/iOS Keychain); el Session-Token no se persiste.
 
-```dart
-// lib/models/glpi_models.dart
-factory GlpiConfig.defaults() {
-  return const GlpiConfig(
-    serverUrl: 'http://TU_IP_O_DOMINIO/apirest.php',
-    appToken: 'TU_APP_TOKEN',
-    userToken: 'TU_USER_TOKEN',
-    alias: 'Administrador GLPI',
-    lastLoginName: 'glpi',
-  );
-}
-```
+En CI pueden usarse secretos del pipeline con `--dart-define=GLPI_BASE_URL=...`, `GLPI_APP_TOKEN=...` y `GLPI_USER_TOKEN=...`. No incluyas valores reales en scripts, logs o documentación.
 
-```dart
-// lib/services/glpi_config.dart
-static const String defaultBaseUrl = 'http://TU_IP_O_DOMINIO/apirest.php';
-static const String defaultAppToken = 'TU_APP_TOKEN';
-static const String defaultUserToken = 'TU_USER_TOKEN';
-```
+### Catálogos al crear activos
 
-> También puedes cambiar estos valores desde **Configuración → Servidor GLPI** dentro de la app sin tocar el código.
+Marca/fabricante, modelo, ubicación y estado usan selectores buscables. Al escribir un nombre inexistente, InventoryFront ofrece crearlo en GLPI y seleccionarlo. Antes del alta se vuelve a consultar el catálogo para evitar duplicados por caché desactualizada.
+
+El perfil GLPI debe tener lectura y escritura sobre listas desplegables/catálogos, además de permiso para crear o modificar activos en la entidad activa. Un `HTTP 403` en `Location`, `State`, `Manufacturer` o `ComputerModel` es un problema de derechos del perfil: agregar un User-Token no amplía esos derechos.
 
 ---
 
@@ -117,15 +112,11 @@ flutter run -d windows
 flutter run -d android
 ```
 
-### Credenciales de acceso
+### Acceso
 
-| Usuario | Contraseña | Rol |
-|---------|-----------|-----|
-| `glpi` | `glpi` | Administrador |
-| `pipe` | `pipelong` | Super-Admin bootstrap |
-| `tech` | `tech` | Técnico |
+La aplicación no incluye usuarios, contraseñas ni tokens predeterminados. En la pantalla de login configura la URL HTTPS de GLPI y el App-Token; después inicia sesión con una cuenta existente de GLPI. También pueden inyectarse valores no secretos en CI y tokens mediante secretos del pipeline usando `--dart-define=GLPI_BASE_URL=...`, `GLPI_APP_TOKEN` y `GLPI_USER_TOKEN`.
 
-> El usuario **`pipe`/`pipelong`** es un super-admin que la app crea automáticamente en GLPI al primer login.
+No publiques valores reales en comandos, logs o documentación. Los tokens y credenciales que hayan existido en versiones anteriores deben rotarse.
 
 ---
 
@@ -138,29 +129,18 @@ lib/
 ├── screens/         # Pantallas (prefijo glpi_ = integradas con API)
 ├── services/        # Servicios y repositorios GLPI
 ├── widgets/         # Componentes reutilizables
-├── themes/          # Colores y tema Material Design 3
+├── themes/          # ColorScheme, tema Material 3 y tokens visuales
 └── routes/          # Navegación
 assets/
-└── game/            # Easter egg 🎮
+└── fonts/           # Roboto local + licencia para PDF Unicode offline
+test/goldens/        # Evidencia y regresión visual
 ```
 
 ---
 
 ## Configuración SMTP (envío de correos)
 
-Edita `lib/services/office_smtp_config.dart`:
-
-```dart
-const OfficeSmtpConfig({
-  this.host = 'smtp.gmail.com',
-  this.port = 587,
-  this.username = 'tu_correo@gmail.com',
-  this.password = 'tu_app_password',  // App Password de Google
-  this.senderName = 'Resguardos TI',
-});
-```
-
-Para Gmail necesitas una [App Password](https://myaccount.google.com/apppasswords) con verificación en dos pasos activada.
+Configura host, puerto, usuario, contraseña y TLS desde Ajustes. Los defaults del repositorio están vacíos y la contraseña se guarda en almacenamiento seguro. Para retry, auditoría y envío exactamente una vez sigue siendo necesario mover el correo a un backend/outbox.
 
 ---
 
@@ -168,7 +148,16 @@ Para Gmail necesitas una [App Password](https://myaccount.google.com/apppassword
 
 | Plataforma | Estado |
 |-----------|--------|
-| Web (Chrome/Edge) | ✅ Funcional |
-| Android | ✅ Funcional |
-| Windows Desktop | ⚠️ Requiere VS C++ components |
-| iOS / macOS | No probado |
+| Web (Chrome/Edge) | Build release aprobado; flujos externos no validados |
+| Android | Build bloqueado por CA Java del entorno; cámara no validada |
+| Windows Desktop | No validado; requiere VS C++ components |
+| iOS / macOS | No validado; requiere macOS/Xcode y dispositivo para Keychain/cámara |
+## API de colaboradores
+
+La generación de resguardos usa esta arquitectura:
+
+`InventoryFront -> GLPI -> ApiColaborador -> nómina`
+
+Flutter no recibe la URL ni la llave de ApiColaborador. Usa su `Session-Token` para consultar el plugin incluido en [`glpi-plugin/colaboradores`](glpi-plugin/colaboradores/README.md). Instala y configura ese plugin en GLPI antes de abrir la pantalla de nuevo resguardo.
+
+Consulta las equivalencias verificadas de razón social, plaza y clave en [EMPRESAS_COLABORADORES.md](EMPRESAS_COLABORADORES.md).

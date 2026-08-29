@@ -1979,6 +1979,17 @@ class $ReceiptCacheRowsTable extends ReceiptCacheRows
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _requesterIdMeta = const VerificationMeta(
+    'requesterId',
+  );
+  @override
+  late final GeneratedColumn<int> requesterId = GeneratedColumn<int>(
+    'requester_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _descriptionMeta = const VerificationMeta(
     'description',
   );
@@ -2040,6 +2051,7 @@ class $ReceiptCacheRowsTable extends ReceiptCacheRows
     ticketId,
     code,
     requester,
+    requesterId,
     description,
     assetLinksJson,
     ticketStatus,
@@ -2086,6 +2098,15 @@ class $ReceiptCacheRowsTable extends ReceiptCacheRows
       );
     } else if (isInserting) {
       context.missing(_requesterMeta);
+    }
+    if (data.containsKey('requester_id')) {
+      context.handle(
+        _requesterIdMeta,
+        requesterId.isAcceptableOrUnknown(
+          data['requester_id']!,
+          _requesterIdMeta,
+        ),
+      );
     }
     if (data.containsKey('description')) {
       context.handle(
@@ -2161,6 +2182,10 @@ class $ReceiptCacheRowsTable extends ReceiptCacheRows
         DriftSqlType.string,
         data['${effectivePrefix}requester'],
       )!,
+      requesterId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}requester_id'],
+      ),
       description: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}description'],
@@ -2195,6 +2220,7 @@ class ReceiptCacheRow extends DataClass implements Insertable<ReceiptCacheRow> {
   final int ticketId;
   final String code;
   final String requester;
+  final int? requesterId;
   final String description;
   final String assetLinksJson;
   final int ticketStatus;
@@ -2205,6 +2231,7 @@ class ReceiptCacheRow extends DataClass implements Insertable<ReceiptCacheRow> {
     required this.ticketId,
     required this.code,
     required this.requester,
+    this.requesterId,
     required this.description,
     required this.assetLinksJson,
     required this.ticketStatus,
@@ -2218,6 +2245,9 @@ class ReceiptCacheRow extends DataClass implements Insertable<ReceiptCacheRow> {
     map['ticket_id'] = Variable<int>(ticketId);
     map['code'] = Variable<String>(code);
     map['requester'] = Variable<String>(requester);
+    if (!nullToAbsent || requesterId != null) {
+      map['requester_id'] = Variable<int>(requesterId);
+    }
     map['description'] = Variable<String>(description);
     map['asset_links_json'] = Variable<String>(assetLinksJson);
     map['ticket_status'] = Variable<int>(ticketStatus);
@@ -2232,6 +2262,9 @@ class ReceiptCacheRow extends DataClass implements Insertable<ReceiptCacheRow> {
       ticketId: Value(ticketId),
       code: Value(code),
       requester: Value(requester),
+      requesterId: requesterId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(requesterId),
       description: Value(description),
       assetLinksJson: Value(assetLinksJson),
       ticketStatus: Value(ticketStatus),
@@ -2250,6 +2283,7 @@ class ReceiptCacheRow extends DataClass implements Insertable<ReceiptCacheRow> {
       ticketId: serializer.fromJson<int>(json['ticketId']),
       code: serializer.fromJson<String>(json['code']),
       requester: serializer.fromJson<String>(json['requester']),
+      requesterId: serializer.fromJson<int?>(json['requesterId']),
       description: serializer.fromJson<String>(json['description']),
       assetLinksJson: serializer.fromJson<String>(json['assetLinksJson']),
       ticketStatus: serializer.fromJson<int>(json['ticketStatus']),
@@ -2265,6 +2299,7 @@ class ReceiptCacheRow extends DataClass implements Insertable<ReceiptCacheRow> {
       'ticketId': serializer.toJson<int>(ticketId),
       'code': serializer.toJson<String>(code),
       'requester': serializer.toJson<String>(requester),
+      'requesterId': serializer.toJson<int?>(requesterId),
       'description': serializer.toJson<String>(description),
       'assetLinksJson': serializer.toJson<String>(assetLinksJson),
       'ticketStatus': serializer.toJson<int>(ticketStatus),
@@ -2278,6 +2313,7 @@ class ReceiptCacheRow extends DataClass implements Insertable<ReceiptCacheRow> {
     int? ticketId,
     String? code,
     String? requester,
+    Value<int?> requesterId = const Value.absent(),
     String? description,
     String? assetLinksJson,
     int? ticketStatus,
@@ -2288,6 +2324,7 @@ class ReceiptCacheRow extends DataClass implements Insertable<ReceiptCacheRow> {
     ticketId: ticketId ?? this.ticketId,
     code: code ?? this.code,
     requester: requester ?? this.requester,
+    requesterId: requesterId.present ? requesterId.value : this.requesterId,
     description: description ?? this.description,
     assetLinksJson: assetLinksJson ?? this.assetLinksJson,
     ticketStatus: ticketStatus ?? this.ticketStatus,
@@ -2300,6 +2337,9 @@ class ReceiptCacheRow extends DataClass implements Insertable<ReceiptCacheRow> {
       ticketId: data.ticketId.present ? data.ticketId.value : this.ticketId,
       code: data.code.present ? data.code.value : this.code,
       requester: data.requester.present ? data.requester.value : this.requester,
+      requesterId: data.requesterId.present
+          ? data.requesterId.value
+          : this.requesterId,
       description: data.description.present
           ? data.description.value
           : this.description,
@@ -2321,6 +2361,7 @@ class ReceiptCacheRow extends DataClass implements Insertable<ReceiptCacheRow> {
           ..write('ticketId: $ticketId, ')
           ..write('code: $code, ')
           ..write('requester: $requester, ')
+          ..write('requesterId: $requesterId, ')
           ..write('description: $description, ')
           ..write('assetLinksJson: $assetLinksJson, ')
           ..write('ticketStatus: $ticketStatus, ')
@@ -2336,6 +2377,7 @@ class ReceiptCacheRow extends DataClass implements Insertable<ReceiptCacheRow> {
     ticketId,
     code,
     requester,
+    requesterId,
     description,
     assetLinksJson,
     ticketStatus,
@@ -2350,6 +2392,7 @@ class ReceiptCacheRow extends DataClass implements Insertable<ReceiptCacheRow> {
           other.ticketId == this.ticketId &&
           other.code == this.code &&
           other.requester == this.requester &&
+          other.requesterId == this.requesterId &&
           other.description == this.description &&
           other.assetLinksJson == this.assetLinksJson &&
           other.ticketStatus == this.ticketStatus &&
@@ -2362,6 +2405,7 @@ class ReceiptCacheRowsCompanion extends UpdateCompanion<ReceiptCacheRow> {
   final Value<int> ticketId;
   final Value<String> code;
   final Value<String> requester;
+  final Value<int?> requesterId;
   final Value<String> description;
   final Value<String> assetLinksJson;
   final Value<int> ticketStatus;
@@ -2373,6 +2417,7 @@ class ReceiptCacheRowsCompanion extends UpdateCompanion<ReceiptCacheRow> {
     this.ticketId = const Value.absent(),
     this.code = const Value.absent(),
     this.requester = const Value.absent(),
+    this.requesterId = const Value.absent(),
     this.description = const Value.absent(),
     this.assetLinksJson = const Value.absent(),
     this.ticketStatus = const Value.absent(),
@@ -2385,6 +2430,7 @@ class ReceiptCacheRowsCompanion extends UpdateCompanion<ReceiptCacheRow> {
     required int ticketId,
     required String code,
     required String requester,
+    this.requesterId = const Value.absent(),
     required String description,
     required String assetLinksJson,
     required int ticketStatus,
@@ -2405,6 +2451,7 @@ class ReceiptCacheRowsCompanion extends UpdateCompanion<ReceiptCacheRow> {
     Expression<int>? ticketId,
     Expression<String>? code,
     Expression<String>? requester,
+    Expression<int>? requesterId,
     Expression<String>? description,
     Expression<String>? assetLinksJson,
     Expression<int>? ticketStatus,
@@ -2417,6 +2464,7 @@ class ReceiptCacheRowsCompanion extends UpdateCompanion<ReceiptCacheRow> {
       if (ticketId != null) 'ticket_id': ticketId,
       if (code != null) 'code': code,
       if (requester != null) 'requester': requester,
+      if (requesterId != null) 'requester_id': requesterId,
       if (description != null) 'description': description,
       if (assetLinksJson != null) 'asset_links_json': assetLinksJson,
       if (ticketStatus != null) 'ticket_status': ticketStatus,
@@ -2431,6 +2479,7 @@ class ReceiptCacheRowsCompanion extends UpdateCompanion<ReceiptCacheRow> {
     Value<int>? ticketId,
     Value<String>? code,
     Value<String>? requester,
+    Value<int?>? requesterId,
     Value<String>? description,
     Value<String>? assetLinksJson,
     Value<int>? ticketStatus,
@@ -2443,6 +2492,7 @@ class ReceiptCacheRowsCompanion extends UpdateCompanion<ReceiptCacheRow> {
       ticketId: ticketId ?? this.ticketId,
       code: code ?? this.code,
       requester: requester ?? this.requester,
+      requesterId: requesterId ?? this.requesterId,
       description: description ?? this.description,
       assetLinksJson: assetLinksJson ?? this.assetLinksJson,
       ticketStatus: ticketStatus ?? this.ticketStatus,
@@ -2466,6 +2516,9 @@ class ReceiptCacheRowsCompanion extends UpdateCompanion<ReceiptCacheRow> {
     }
     if (requester.present) {
       map['requester'] = Variable<String>(requester.value);
+    }
+    if (requesterId.present) {
+      map['requester_id'] = Variable<int>(requesterId.value);
     }
     if (description.present) {
       map['description'] = Variable<String>(description.value);
@@ -2495,6 +2548,7 @@ class ReceiptCacheRowsCompanion extends UpdateCompanion<ReceiptCacheRow> {
           ..write('ticketId: $ticketId, ')
           ..write('code: $code, ')
           ..write('requester: $requester, ')
+          ..write('requesterId: $requesterId, ')
           ..write('description: $description, ')
           ..write('assetLinksJson: $assetLinksJson, ')
           ..write('ticketStatus: $ticketStatus, ')
@@ -3540,6 +3594,7 @@ typedef $$ReceiptCacheRowsTableCreateCompanionBuilder =
       required int ticketId,
       required String code,
       required String requester,
+      Value<int?> requesterId,
       required String description,
       required String assetLinksJson,
       required int ticketStatus,
@@ -3553,6 +3608,7 @@ typedef $$ReceiptCacheRowsTableUpdateCompanionBuilder =
       Value<int> ticketId,
       Value<String> code,
       Value<String> requester,
+      Value<int?> requesterId,
       Value<String> description,
       Value<String> assetLinksJson,
       Value<int> ticketStatus,
@@ -3587,6 +3643,11 @@ class $$ReceiptCacheRowsTableFilterComposer
 
   ColumnFilters<String> get requester => $composableBuilder(
     column: $table.requester,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get requesterId => $composableBuilder(
+    column: $table.requesterId,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -3645,6 +3706,11 @@ class $$ReceiptCacheRowsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get requesterId => $composableBuilder(
+    column: $table.requesterId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get description => $composableBuilder(
     column: $table.description,
     builder: (column) => ColumnOrderings(column),
@@ -3691,6 +3757,11 @@ class $$ReceiptCacheRowsTableAnnotationComposer
 
   GeneratedColumn<String> get requester =>
       $composableBuilder(column: $table.requester, builder: (column) => column);
+
+  GeneratedColumn<int> get requesterId => $composableBuilder(
+    column: $table.requesterId,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<String> get description => $composableBuilder(
     column: $table.description,
@@ -3755,6 +3826,7 @@ class $$ReceiptCacheRowsTableTableManager
                 Value<int> ticketId = const Value.absent(),
                 Value<String> code = const Value.absent(),
                 Value<String> requester = const Value.absent(),
+                Value<int?> requesterId = const Value.absent(),
                 Value<String> description = const Value.absent(),
                 Value<String> assetLinksJson = const Value.absent(),
                 Value<int> ticketStatus = const Value.absent(),
@@ -3766,6 +3838,7 @@ class $$ReceiptCacheRowsTableTableManager
                 ticketId: ticketId,
                 code: code,
                 requester: requester,
+                requesterId: requesterId,
                 description: description,
                 assetLinksJson: assetLinksJson,
                 ticketStatus: ticketStatus,
@@ -3779,6 +3852,7 @@ class $$ReceiptCacheRowsTableTableManager
                 required int ticketId,
                 required String code,
                 required String requester,
+                Value<int?> requesterId = const Value.absent(),
                 required String description,
                 required String assetLinksJson,
                 required int ticketStatus,
@@ -3790,6 +3864,7 @@ class $$ReceiptCacheRowsTableTableManager
                 ticketId: ticketId,
                 code: code,
                 requester: requester,
+                requesterId: requesterId,
                 description: description,
                 assetLinksJson: assetLinksJson,
                 ticketStatus: ticketStatus,

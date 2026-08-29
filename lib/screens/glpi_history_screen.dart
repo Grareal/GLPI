@@ -27,7 +27,7 @@ class _GlpiHistoryScreenState extends State<GlpiHistoryScreen> {
   void initState() {
     super.initState();
     _loadHistory();
-    _pollTimer = Timer.periodic(const Duration(seconds: 12), (_) {
+    _pollTimer = Timer.periodic(const Duration(seconds: 60), (_) {
       if (mounted) {
         _loadHistory(silent: true);
       }
@@ -88,13 +88,14 @@ class _GlpiHistoryScreenState extends State<GlpiHistoryScreen> {
           IconButton(
             onPressed: () => _loadHistory(),
             icon: const Icon(Icons.refresh),
+            tooltip: 'Actualizar historial',
           ),
         ],
       ),
       body: AnimatedBackground(
         child: RefreshIndicator(
           onRefresh: _loadHistory,
-          child: ListView(
+          child: AppPageList(
             padding: const EdgeInsets.all(16),
             children: [
               const AppHeroHeader(
@@ -114,7 +115,7 @@ class _GlpiHistoryScreenState extends State<GlpiHistoryScreen> {
                   ),
                   AppHeaderBadge(
                     icon: Icons.sync_outlined,
-                    label: 'Actualizacion cada 12s',
+                    label: 'Actualizacion cada 60s',
                   ),
                   AppHeaderBadge(
                     icon: Icons.domain_outlined,
@@ -132,18 +133,16 @@ class _GlpiHistoryScreenState extends State<GlpiHistoryScreen> {
               ),
               const SizedBox(height: 16),
               if (_loading)
-                const Center(
-                  child: Padding(
-                    padding: EdgeInsets.all(24),
-                    child: CircularProgressIndicator(),
-                  ),
-                )
+                const AppSkeletonList()
               else if (_error != null)
                 _HistoryStateBox(
                   icon: Icons.error_outline,
                   color: AppColors.error,
                   title: 'No fue posible cargar el historial',
-                  message: _error!,
+                  message: appUserSafeError(
+                    _error,
+                    fallback: 'Revisa la conexión e inténtalo nuevamente.',
+                  ),
                 )
               else if (filtered.isEmpty)
                 const _HistoryStateBox(
@@ -174,12 +173,7 @@ class _HistoryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(20),
-      ),
+    return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -223,14 +217,7 @@ class _HistoryBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      decoration: BoxDecoration(
-        color: AppColors.primaryBlue.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Text('$label: $value'),
-    );
+    return AppStatusChip(label: '$label: $value', compact: true);
   }
 }
 
@@ -249,21 +236,13 @@ class _HistoryStateBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(22),
-      ),
-      child: Column(
-        children: [
-          Icon(icon, color: color, size: 40),
-          const SizedBox(height: 12),
-          Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
-          const SizedBox(height: 8),
-          Text(message, textAlign: TextAlign.center),
-        ],
-      ),
+    return AppStateView(
+      icon: icon,
+      title: title,
+      message: message,
+      tone: color == AppColors.error
+          ? AppStatusTone.error
+          : AppStatusTone.neutral,
     );
   }
 }

@@ -12,14 +12,6 @@ class GlpiService {
 
   Future<bool> init() async {
     _config = await GlpiConfig.loadConfig();
-    if (_config == null) {
-      await GlpiConfig.saveConfig(
-        baseUrl: GlpiConfig.defaultBaseUrl,
-        appToken: GlpiConfig.defaultAppToken,
-        userToken: GlpiConfig.defaultUserToken,
-      );
-      _config = await GlpiConfig.loadConfig();
-    }
     _client = http.Client();
     return _config != null;
   }
@@ -28,13 +20,18 @@ class GlpiService {
   String get _authHeader => _config?.authHeader ?? '';
 
   Future<List<GlpiAsset>> getAssets({int range = 0}) async {
-    if (_config == null) await init();
+    if (_config == null && !await init()) {
+      throw StateError('Configura GLPI antes de usar el servicio legado.');
+    }
     final url = Uri.parse('$_baseUrl/Asset?range=$range');
-    final response = await _client!.get(url, headers: {
-      'Authorization': _authHeader,
-      'App-Token': GlpiConfig.defaultAppToken,
-      'Content-Type': 'application/json',
-    });
+    final response = await _client!.get(
+      url,
+      headers: {
+        'Authorization': _authHeader,
+        'App-Token': _config!.appToken,
+        'Content-Type': 'application/json',
+      },
+    );
 
     if (response.statusCode == 200) {
       final data = json.decode(response.body);
@@ -45,13 +42,15 @@ class GlpiService {
   }
 
   Future<GlpiAsset?> createAsset(GlpiAsset asset) async {
-    if (_config == null) await init();
+    if (_config == null && !await init()) {
+      throw StateError('Configura GLPI antes de usar el servicio legado.');
+    }
     final url = Uri.parse('$_baseUrl/Asset');
     final response = await _client!.post(
       url,
       headers: {
         'Authorization': _authHeader,
-        'App-Token': GlpiConfig.defaultAppToken,
+        'App-Token': _config!.appToken,
         'Content-Type': 'application/json',
       },
       body: json.encode(asset.toJson()),
@@ -65,13 +64,15 @@ class GlpiService {
   }
 
   Future<bool> updateAsset(int id, GlpiAsset asset) async {
-    if (_config == null) await init();
+    if (_config == null && !await init()) {
+      throw StateError('Configura GLPI antes de usar el servicio legado.');
+    }
     final url = Uri.parse('$_baseUrl/Asset/$id');
     final response = await _client!.put(
       url,
       headers: {
         'Authorization': _authHeader,
-        'App-Token': GlpiConfig.defaultAppToken,
+        'App-Token': _config!.appToken,
         'Content-Type': 'application/json',
       },
       body: json.encode(asset.toJson()),
@@ -80,23 +81,30 @@ class GlpiService {
   }
 
   Future<bool> deleteAsset(int id) async {
-    if (_config == null) await init();
+    if (_config == null && !await init()) {
+      throw StateError('Configura GLPI antes de usar el servicio legado.');
+    }
     final url = Uri.parse('$_baseUrl/Asset/$id');
-    final response = await _client!.delete(url, headers: {
-      'Authorization': _authHeader,
-      'App-Token': GlpiConfig.defaultAppToken,
-    });
+    final response = await _client!.delete(
+      url,
+      headers: {'Authorization': _authHeader, 'App-Token': _config!.appToken},
+    );
     return response.statusCode == 200;
   }
 
   Future<User?> getUser(String loginName) async {
-    if (_config == null) await init();
+    if (_config == null && !await init()) {
+      throw StateError('Configura GLPI antes de usar el servicio legado.');
+    }
     final url = Uri.parse('$_baseUrl/User?searchtext=$loginName');
-    final response = await _client!.get(url, headers: {
-      'Authorization': _authHeader,
-      'App-Token': GlpiConfig.defaultAppToken,
-      'Content-Type': 'application/json',
-    });
+    final response = await _client!.get(
+      url,
+      headers: {
+        'Authorization': _authHeader,
+        'App-Token': _config!.appToken,
+        'Content-Type': 'application/json',
+      },
+    );
 
     if (response.statusCode == 200) {
       final data = json.decode(response.body);

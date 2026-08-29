@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -20,7 +19,6 @@ class _SplashScreenState extends State<SplashScreen>
   late final Animation<double> _logoGlow;
   late final Animation<double> _contentFade;
   late final Animation<Offset> _contentSlide;
-  Timer? _navigationTimer;
 
   @override
   void initState() {
@@ -56,22 +54,20 @@ class _SplashScreenState extends State<SplashScreen>
       ),
     );
 
-    _contentSlide = Tween<Offset>(
-      begin: const Offset(0, 0.18),
-      end: Offset.zero,
-    ).animate(
-      CurvedAnimation(
-        parent: _controller,
-        curve: const Interval(0.24, 0.72, curve: Curves.easeOutCubic),
-      ),
-    );
+    _contentSlide =
+        Tween<Offset>(begin: const Offset(0, 0.18), end: Offset.zero).animate(
+          CurvedAnimation(
+            parent: _controller,
+            curve: const Interval(0.24, 0.72, curve: Curves.easeOutCubic),
+          ),
+        );
 
     _controller.forward();
     _bootstrap();
   }
 
   Future<void> _bootstrap() async {
-    _navigationTimer = Timer(const Duration(milliseconds: 2400), () {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       Navigator.of(context).pushReplacementNamed('/login');
     });
@@ -79,7 +75,6 @@ class _SplashScreenState extends State<SplashScreen>
 
   @override
   void dispose() {
-    _navigationTimer?.cancel();
     _controller.dispose();
     super.dispose();
   }
@@ -98,9 +93,9 @@ class _SplashScreenState extends State<SplashScreen>
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
                 colors: [
-                  Color(0xFF071A2F),
-                  Color(0xFF0E3F76),
-                  Color(0xFF1398C8),
+                  AppColors.darkBackground,
+                  AppColors.primaryDark,
+                  AppColors.primary,
                 ],
               ),
             ),
@@ -113,7 +108,7 @@ class _SplashScreenState extends State<SplashScreen>
                     size: 240,
                     colors: [
                       Colors.white.withValues(alpha: 0.16),
-                      AppColors.secondaryBlue.withValues(alpha: 0.05),
+                      AppColors.primary.withValues(alpha: 0.05),
                     ],
                   ),
                 ),
@@ -123,7 +118,7 @@ class _SplashScreenState extends State<SplashScreen>
                   child: _GlowOrb(
                     size: 290,
                     colors: [
-                      AppColors.accentOrange.withValues(alpha: 0.18),
+                      AppColors.primary.withValues(alpha: 0.14),
                       Colors.transparent,
                     ],
                   ),
@@ -159,14 +154,16 @@ class _SplashScreenState extends State<SplashScreen>
                               ),
                               boxShadow: [
                                 BoxShadow(
-                                  color: Colors.white
-                                      .withValues(alpha: 0.16 * _logoGlow.value),
+                                  color: Colors.white.withValues(
+                                    alpha: 0.16 * _logoGlow.value,
+                                  ),
                                   blurRadius: 34,
                                   spreadRadius: 6,
                                 ),
                                 BoxShadow(
-                                  color: AppColors.secondaryBlue
-                                      .withValues(alpha: 0.44 * _logoGlow.value),
+                                  color: AppColors.primary.withValues(
+                                    alpha: 0.44 * _logoGlow.value,
+                                  ),
                                   blurRadius: 48,
                                   offset: const Offset(0, 18),
                                 ),
@@ -183,8 +180,8 @@ class _SplashScreenState extends State<SplashScreen>
                                   height: 88,
                                   decoration: BoxDecoration(
                                     borderRadius: BorderRadius.circular(24),
-                                    color: AppColors.primaryBlue.withValues(alpha: 
-                                      0.08,
+                                    color: AppColors.primaryBlue.withValues(
+                                      alpha: 0.08,
                                     ),
                                   ),
                                 ),
@@ -223,14 +220,18 @@ class _SplashScreenState extends State<SplashScreen>
                                     borderRadius: BorderRadius.circular(999),
                                     color: Colors.white.withValues(alpha: 0.12),
                                     border: Border.all(
-                                      color: Colors.white.withValues(alpha: 0.16),
+                                      color: Colors.white.withValues(
+                                        alpha: 0.16,
+                                      ),
                                     ),
                                   ),
                                   child: Text(
                                     'Resguardos, usuarios e inventario en un solo lugar',
                                     textAlign: TextAlign.center,
                                     style: theme.textTheme.bodyMedium?.copyWith(
-                                      color: Colors.white.withValues(alpha: 0.86),
+                                      color: Colors.white.withValues(
+                                        alpha: 0.86,
+                                      ),
                                       height: 1.4,
                                     ),
                                   ),
@@ -285,10 +286,11 @@ class _SplashScreenState extends State<SplashScreen>
                                   borderRadius: BorderRadius.circular(999),
                                   child: LinearProgressIndicator(
                                     minHeight: 6,
-                                    backgroundColor:
-                                        Colors.white.withValues(alpha: 0.16),
+                                    backgroundColor: Colors.white.withValues(
+                                      alpha: 0.16,
+                                    ),
                                     valueColor: const AlwaysStoppedAnimation(
-                                      AppColors.accentOrange,
+                                      Colors.white,
                                     ),
                                   ),
                                 ),
@@ -322,10 +324,7 @@ class _MiniStat extends StatelessWidget {
   final IconData icon;
   final String label;
 
-  const _MiniStat({
-    required this.icon,
-    required this.label,
-  });
+  const _MiniStat({required this.icon, required this.label});
 
   @override
   Widget build(BuildContext context) {
@@ -365,10 +364,7 @@ class _GlowOrb extends StatelessWidget {
   final double size;
   final List<Color> colors;
 
-  const _GlowOrb({
-    required this.size,
-    required this.colors,
-  });
+  const _GlowOrb({required this.size, required this.colors});
 
   @override
   Widget build(BuildContext context) {

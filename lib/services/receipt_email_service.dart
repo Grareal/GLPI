@@ -6,9 +6,8 @@ import 'package:mailer/smtp_server.dart';
 import 'office_smtp_config.dart';
 
 class ReceiptEmailService {
-  ReceiptEmailService({
-    OfficeSmtpConfig? smtpConfig,
-  }) : _smtpConfig = smtpConfig;
+  ReceiptEmailService({OfficeSmtpConfig? smtpConfig})
+    : _smtpConfig = smtpConfig;
 
   final OfficeSmtpConfig? _smtpConfig;
 
@@ -22,7 +21,7 @@ class ReceiptEmailService {
     final smtpConfig = _smtpConfig ?? await OfficeSmtpConfig.load();
     if (!smtpConfig.isConfigured) {
       throw StateError(
-        'Configura tu cuenta Gmail y tu App Password en office_smtp_config.dart antes de enviar correos.',
+        'Configura una cuenta SMTP y su contrasena antes de enviar correos.',
       );
     }
 
@@ -49,7 +48,7 @@ class ReceiptEmailService {
       ..attachments = [FileAttachment(pdfFile)];
 
     if (smtpConfig.useStartTls) {
-      await send(message, smtpServer);
+      await send(message, smtpServer).timeout(const Duration(seconds: 30));
       return;
     }
 
@@ -63,7 +62,7 @@ class ReceiptEmailService {
       ignoreBadCertificate: smtpConfig.ignoreBadCertificate,
     );
 
-    await send(message, smtpWithoutTls);
+    await send(message, smtpWithoutTls).timeout(const Duration(seconds: 30));
   }
 
   Future<void> sendTestEmail(String recipient) async {
@@ -91,6 +90,6 @@ class ReceiptEmailService {
       ..subject = 'Prueba SMTP - Resguardos TI'
       ..text = 'La configuracion SMTP de la app funciona correctamente.';
 
-    await send(message, smtpServer);
+    await send(message, smtpServer).timeout(const Duration(seconds: 30));
   }
 }

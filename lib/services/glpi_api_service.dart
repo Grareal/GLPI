@@ -6,6 +6,9 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/glpi_models.dart';
+import 'app_secret_store.dart';
+import 'last_login_service.dart';
+import 'performance_metrics.dart';
 
 class GlpiApiException implements Exception {
   const GlpiApiException(this.message, {this.statusCode});
@@ -17,15 +20,21 @@ class GlpiApiException implements Exception {
   String toString() => message;
 }
 
+class GlpiSearchPage {
+  const GlpiSearchPage({required this.rows, required this.totalCount});
+
+  final List<Map<String, dynamic>> rows;
+  final int? totalCount;
+}
+
 class GlpiApiService {
   GlpiApiService._();
 
   static final GlpiApiService instance = GlpiApiService._();
 
   static const String _configKey = 'glpi_config';
-  static const String bootstrapLogin = 'pipe';
-  static const String bootstrapPassword = 'pipelong';
-
+  static const String _appTokenSecretKey = 'glpi.app_token';
+  static const String _userTokenSecretKey = 'glpi.user_token';
   final http.Client _client = http.Client();
   final ValueNotifier<GlpiConfig> config = ValueNotifier(GlpiConfig.defaults());
   final ValueNotifier<GlpiSession?> session = ValueNotifier(null);
@@ -33,41 +42,54 @@ class GlpiApiService {
   Future<void> loadConfig() async {
     final preferences = await SharedPreferences.getInstance();
     final storedJson = preferences.getString(_configKey);
-    if (storedJson == null || storedJson.isEmpty) {
-      return;
+    Map<String, dynamic> decoded = const <String, dynamic>{};
+    if (storedJson != null && storedJson.isNotEmpty) {
+      final raw = jsonDecode(storedJson);
+      if (raw is Map) decoded = Map<String, dynamic>.from(raw);
     }
-
-    final decoded = jsonDecode(storedJson);
-    if (decoded is Map<String, dynamic>) {
-      config.value = GlpiConfig.fromJson(decoded);
-    } else if (decoded is Map) {
-      config.value = GlpiConfig.fromJson(Map<String, dynamic>.from(decoded));
-    }
-
-    final migratedConfig = config.value;
-    if (storedJson != jsonEncode(migratedConfig.toJson())) {
-      final preferences = await SharedPreferences.getInstance();
-      await preferences.setString(
-        _configKey,
-        jsonEncode(migratedConfig.toJson()),
-      );
-    }
+    final stored = decoded.isEmpty
+        ? GlpiConfig.defaults()
+        : GlpiConfig.fromJson(decoded);
+    final appToken = await AppSecretStore.readWithMigration(
+      secureKey: _appTokenSecretKey,
+      legacyValue: stored.appToken,
+      fallback: GlpiConfig.defaults().appToken,
+      deleteLegacy: () async {
+        decoded.remove('appToken');
+      },
+    );
+    final userToken = await AppSecretStore.readWithMigration(
+      secureKey: _userTokenSecretKey,
+      legacyValue: stored.userToken,
+      fallback: GlpiConfig.defaults().userToken,
+      deleteLegacy: () async {
+        decoded.remove('userToken');
+      },
+    );
+    config.value = stored.copyWith(appToken: appToken, userToken: userToken);
+    await preferences.setString(
+      _configKey,
+      jsonEncode(config.value.toNonSensitiveJson()),
+    );
   }
 
   Future<void> saveConfig(GlpiConfig newConfig) async {
     config.value = newConfig;
+    await AppSecretStore.instance.write(_appTokenSecretKey, newConfig.appToken);
+    await AppSecretStore.instance.write(
+      _userTokenSecretKey,
+      newConfig.userToken,
+    );
     final preferences = await SharedPreferences.getInstance();
-    await preferences.setString(_configKey, jsonEncode(newConfig.toJson()));
+    await preferences.setString(
+      _configKey,
+      jsonEncode(newConfig.toNonSensitiveJson()),
+    );
   }
 
   Future<GlpiSession> connectWithServiceToken({
     GlpiConfig? nextConfig,
     bool persistConfig = true,
-    String? actingLogin,
-    String? actingDisplayName,
-    String? forcedProfileName,
-    bool forceSuperAdmin = false,
-    GlpiAuthMode authMode = GlpiAuthMode.serviceToken,
   }) async {
     final workingConfig = nextConfig ?? config.value;
     if (!workingConfig.isComplete) {
@@ -88,11 +110,7 @@ class GlpiApiService {
     final builtSession = _buildSession(
       apiUrl: resolvedApiUrl,
       sessionPayload: sessionPayload,
-      authMode: authMode,
-      actingLogin: actingLogin,
-      actingDisplayName: actingDisplayName,
-      forcedProfileName: forcedProfileName,
-      forceSuperAdmin: forceSuperAdmin,
+      authMode: GlpiAuthMode.serviceToken,
     );
 
     session.value = builtSession;
@@ -106,6 +124,7 @@ class GlpiApiService {
     } else {
       config.value = updatedConfig;
     }
+    await const LastLoginService().record(DateTime.now());
 
     if (workingConfig.entityId != null &&
         workingConfig.entityId != builtSession.activeEntityId) {
@@ -159,8 +178,10 @@ class GlpiApiService {
           }
         } on GlpiApiException catch (error) {
           lastError = error;
-          if (error.statusCode == 401 || error.statusCode == 400) {
-            // Un 401 o 400 significa que el endpoint es correcto pero la autenticación u options son inválidos
+          if ((error.statusCode == 401 || error.statusCode == 400) &&
+              candidate.toLowerCase().contains('/apirest.php')) {
+            // La API moderna tambien responde 401, pero este login usa
+            // Legacy REST y debe seguir intentando hasta /apirest.php.
             break;
           }
         }
@@ -186,6 +207,7 @@ class GlpiApiService {
           lastLoginName: builtSession.loginName,
         ),
       );
+      await const LastLoginService().record(DateTime.now());
 
       if (workingConfig.entityId != null &&
           workingConfig.entityId != builtSession.activeEntityId) {
@@ -205,81 +227,6 @@ class GlpiApiService {
         );
       }
       rethrow;
-    }
-  }
-
-  Future<GlpiSession> connectAsBootstrapAdmin({String? serverUrl}) async {
-    final workingConfig = config.value.copyWith(
-      serverUrl: serverUrl?.trim().isNotEmpty == true
-          ? serverUrl!.trim()
-          : config.value.serverUrl,
-    );
-    final bootstrapUserId = await ensureBootstrapUserExists(
-      configOverride: workingConfig,
-    );
-
-    return connectWithServiceToken(
-      nextConfig: workingConfig,
-      actingLogin: bootstrapLogin,
-      actingDisplayName: 'Pipe Long',
-      forcedProfileName: 'Super-Admin',
-      forceSuperAdmin: true,
-      authMode: GlpiAuthMode.bootstrap,
-      persistConfig: true,
-    ).then((builtSession) {
-      final enriched = GlpiSession(
-        apiUrl: builtSession.apiUrl,
-        sessionToken: builtSession.sessionToken,
-        userId: bootstrapUserId,
-        loginName: bootstrapLogin,
-        displayName: 'Pipe Long',
-        profileName: 'Super-Admin',
-        profileId: 4,
-        activeEntityName: builtSession.activeEntityName,
-        activeEntityId: builtSession.activeEntityId,
-        authMode: GlpiAuthMode.bootstrap,
-        isBootstrap: true,
-        canManageAssets: true,
-        canManageReceipts: true,
-        canManageUsers: true,
-        raw: builtSession.raw,
-      );
-      session.value = enriched;
-      return enriched;
-    });
-  }
-
-  Future<int> ensureBootstrapUserExists({GlpiConfig? configOverride}) async {
-    final workingConfig = configOverride ?? config.value;
-    final previousSession = session.value;
-    await connectWithServiceToken(
-      nextConfig: workingConfig,
-      persistConfig: false,
-    );
-
-    try {
-      final users = await listItems('User', start: 0, end: 500);
-      final existing = users.firstWhere(
-        (user) => user['name']?.toString().toLowerCase() == bootstrapLogin,
-        orElse: () => <String, dynamic>{},
-      );
-      if (existing.isNotEmpty) {
-        return int.tryParse(existing['id'].toString()) ?? 0;
-      }
-
-      final createdId = await createItem('User', {
-        'name': bootstrapLogin,
-        'firstname': 'Pipe',
-        'realname': 'Long',
-        'password': bootstrapPassword,
-        'password2': bootstrapPassword,
-        'email': 'pipe@local.invalid',
-        'comment': 'Super admin bootstrap para la app de activos',
-        'is_active': 1,
-      });
-      return createdId;
-    } finally {
-      session.value = previousSession;
     }
   }
 
@@ -379,27 +326,78 @@ class GlpiApiService {
     required int fieldId,
     required String value,
     String searchType = 'contains',
+    int start = 0,
+    int end = 49,
+    List<int> forcedDisplay = const [],
   }) async {
+    final page = await searchItemsPage(
+      itemType,
+      fieldId: fieldId,
+      value: value,
+      searchType: searchType,
+      start: start,
+      end: end,
+      forcedDisplay: forcedDisplay,
+    );
+    return page.rows;
+  }
+
+  Future<GlpiSearchPage> searchItemsPage(
+    String itemType, {
+    int? fieldId,
+    List<int> fieldIds = const [],
+    String value = '',
+    String searchType = 'contains',
+    int start = 0,
+    int end = 49,
+    List<int> forcedDisplay = const [],
+  }) async {
+    final displayQuery = forcedDisplay
+        .asMap()
+        .entries
+        .map((entry) => '&forcedisplay[${entry.key}]=${entry.value}')
+        .join();
+    final criteriaFields = fieldIds.isNotEmpty
+        ? fieldIds
+        : fieldId == null
+        ? const <int>[]
+        : <int>[fieldId];
+    final encodedValue = Uri.encodeQueryComponent(value);
+    final criteriaQuery = criteriaFields.asMap().entries.map((entry) {
+      final index = entry.key;
+      return '${index == 0 ? '' : '&criteria[$index][link]=OR'}'
+          '&criteria[$index][field]=${entry.value}'
+          '&criteria[$index][searchtype]=$searchType'
+          '&criteria[$index][value]=$encodedValue';
+    }).join();
     final response = await _performRequest(
       method: 'GET',
       url:
-          '$_sessionApiUrl/search/$itemType?criteria[0][field]=$fieldId&criteria[0][searchtype]=$searchType&criteria[0][value]=$value&expand_dropdowns=true',
+          '$_sessionApiUrl/search/$itemType?range=$start-$end&expand_dropdowns=true$criteriaQuery$displayQuery',
     );
 
-    // El endpoint de busqueda devuelve un objeto con 'data' (lista de resultados) y metadatos
     if (response is Map<String, dynamic> && response['data'] is List) {
-      return (response['data'] as List)
+      final rows = (response['data'] as List)
           .whereType<Map>()
           .map((item) => Map<String, dynamic>.from(item))
           .toList();
+      return GlpiSearchPage(
+        rows: rows,
+        totalCount: _tryParseInt(response['totalcount']),
+      );
     }
-    return const [];
+    return const GlpiSearchPage(rows: [], totalCount: null);
   }
 
-  Future<Map<String, dynamic>> getItem(String itemType, int id) async {
+  Future<Map<String, dynamic>> getItem(
+    String itemType,
+    int id, {
+    bool expandDropdowns = true,
+  }) async {
+    final expand = expandDropdowns ? '?expand_dropdowns=true' : '';
     final response = await _performRequest(
       method: 'GET',
-      url: '$_sessionApiUrl/$itemType/$id?expand_dropdowns=true',
+      url: '$_sessionApiUrl/$itemType/$id$expand',
     );
     if (response is Map<String, dynamic>) {
       return response;
@@ -416,10 +414,20 @@ class GlpiApiService {
     required String itemType,
     required int id,
     required String relation,
+    int? start,
+    int? end,
+    bool expandDropdowns = true,
   }) async {
+    final range = start == null || end == null ? '' : '&range=$start-$end';
+    final expand = expandDropdowns ? 'expand_dropdowns=true' : '';
+    final separator = expand.isEmpty ? (range.isEmpty ? '' : '?') : '?';
+    final normalizedRange = expand.isEmpty && range.startsWith('&')
+        ? range.substring(1)
+        : range;
     final response = await _performRequest(
       method: 'GET',
-      url: '$_sessionApiUrl/$itemType/$id/$relation/?expand_dropdowns=true',
+      url:
+          '$_sessionApiUrl/$itemType/$id/$relation/$separator$expand$normalizedRange',
     );
     if (response is List) {
       return response
@@ -434,6 +442,48 @@ class GlpiApiService {
           .toList();
     }
     return const [];
+  }
+
+  Future<bool> isGlpiReachable() async {
+    if (session.value == null) return false;
+    try {
+      await _performRequest(
+        method: 'GET',
+        url: '$_sessionApiUrl/getActiveProfile',
+      ).timeout(const Duration(seconds: 8));
+      return true;
+    } on Object {
+      return false;
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> getMultipleItems(
+    String itemType,
+    Iterable<int> ids,
+  ) async {
+    final uniqueIds = ids.where((id) => id > 0).toSet().toList();
+    if (uniqueIds.isEmpty) return const [];
+    final results = <Map<String, dynamic>>[];
+    for (var offset = 0; offset < uniqueIds.length; offset += 50) {
+      final chunk = uniqueIds.skip(offset).take(50).toList();
+      final query = chunk
+          .asMap()
+          .entries
+          .map((entry) {
+            return 'items[${entry.key}][itemtype]=$itemType&items[${entry.key}][items_id]=${entry.value}';
+          })
+          .join('&');
+      final response = await _performRequest(
+        method: 'GET',
+        url: '$_sessionApiUrl/getMultipleItems?$query&expand_dropdowns=true',
+      );
+      if (response is List) {
+        results.addAll(
+          response.whereType<Map>().map(Map<String, dynamic>.from),
+        );
+      }
+    }
+    return results;
   }
 
   Future<int> createItem(String itemType, Map<String, dynamic> input) async {
@@ -459,11 +509,11 @@ class GlpiApiService {
     );
   }
 
-  Future<void> uploadDocument({
-    required String itemType,
-    required int itemId,
+  Future<int> createDocument({
     required String filename,
     required Uint8List bytes,
+    String? comment,
+    String? name,
   }) async {
     final activeConfig = config.value;
     final currentSession = session.value;
@@ -473,48 +523,130 @@ class GlpiApiService {
 
     final uri = Uri.parse('$_sessionApiUrl/Document');
     final request = http.MultipartRequest('POST', uri);
-
     request.headers.addAll({
       'App-Token': activeConfig.appToken,
       'Session-Token': currentSession.sessionToken,
     });
-
-    final uploadManifest = {
+    request.fields['uploadManifest'] = jsonEncode({
       'input': {
-        'name': filename,
+        'name': name?.trim().isNotEmpty == true ? name!.trim() : filename,
         '_filename': [filename],
+        if (comment != null && comment.trim().isNotEmpty)
+          'comment': comment.trim(),
       },
-    };
-
-    request.fields['uploadManifest'] = jsonEncode(uploadManifest);
+    });
     request.files.add(
-      http.MultipartFile.fromBytes('uploadFile[]', bytes, filename: filename),
+      http.MultipartFile.fromBytes('filename[0]', bytes, filename: filename),
     );
 
-    try {
-      final streamResponse = await _client
-          .send(request)
-          .timeout(const Duration(seconds: 40));
-      final response = await http.Response.fromStream(streamResponse);
-
-      if (response.statusCode >= 200 && response.statusCode < 300) {
-        final Map<String, dynamic> data = jsonDecode(response.body);
-        final int docId = _extractMutationId(data);
-
-        await createItem('Document_Item', {
-          'documents_id': docId,
-          'items_id': itemId,
-          'itemtype': itemType,
-        });
-      } else {
+    return PerformanceMetrics.instance.measure('document.create', () async {
+      try {
+        final streamResponse = await _client
+            .send(request)
+            .timeout(const Duration(seconds: 40));
+        final response = await http.Response.fromStream(streamResponse);
+        if (response.statusCode >= 200 && response.statusCode < 300) {
+          return _extractMutationId(_decodeResponse(response.body));
+        }
         throw GlpiApiException(
-          'Subida fallida con codigo ${response.statusCode}: ${response.body}',
+          _extractErrorMessage(response.body, response.statusCode),
+          statusCode: response.statusCode,
         );
+      } on TimeoutException {
+        throw const GlpiApiException(
+          'GLPI no respondio a tiempo al subir el documento.',
+        );
+      } on GlpiApiException {
+        rethrow;
+      } on Exception catch (error) {
+        throw GlpiApiException('Error subiendo documento: $error');
       }
-    } catch (e) {
-      if (e is GlpiApiException) rethrow;
-      throw GlpiApiException('Error subiendo documento: $e');
+    }, endpoint: uri.toString());
+  }
+
+  Future<int> uploadDocument({
+    required String itemType,
+    required int itemId,
+    required String filename,
+    required Uint8List bytes,
+  }) async {
+    final documentId = await createDocument(filename: filename, bytes: bytes);
+    await createItem('Document_Item', {
+      'documents_id': documentId,
+      'items_id': itemId,
+      'itemtype': itemType,
+    });
+    return documentId;
+  }
+
+  Future<Uint8List> downloadDocumentBytes(int documentId) {
+    return _downloadDocumentBytes(documentId, allowSessionRefresh: true);
+  }
+
+  Future<Uint8List> _downloadDocumentBytes(
+    int documentId, {
+    required bool allowSessionRefresh,
+  }) async {
+    final activeConfig = config.value;
+    final currentSession = session.value;
+    if (currentSession == null) {
+      throw const GlpiApiException('No existe una sesion activa en GLPI.');
     }
+    final uri = Uri.parse(
+      '$_sessionApiUrl/Document/$documentId',
+    ).replace(queryParameters: const {'alt': 'media'});
+    return PerformanceMetrics.instance.measure('document.download', () async {
+      try {
+        final response = await _client
+            .get(
+              uri,
+              headers: {
+                'App-Token': activeConfig.appToken,
+                'Session-Token': currentSession.sessionToken,
+                'Accept': 'application/octet-stream',
+              },
+            )
+            .timeout(const Duration(seconds: 40));
+        if (response.statusCode >= 200 && response.statusCode < 300) {
+          if (response.bodyBytes.isEmpty) {
+            throw const GlpiApiException(
+              'GLPI devolvio un documento vacio.',
+              statusCode: 502,
+            );
+          }
+          return response.bodyBytes;
+        }
+        if (response.statusCode == 401 &&
+            allowSessionRefresh &&
+            currentSession.authMode == GlpiAuthMode.serviceToken &&
+            activeConfig.userToken.trim().isNotEmpty) {
+          await connectWithServiceToken(
+            nextConfig: activeConfig,
+            persistConfig: true,
+          );
+          return _downloadDocumentBytes(documentId, allowSessionRefresh: false);
+        }
+        if (response.statusCode == 401) {
+          session.value = null;
+          throw const GlpiApiException(
+            'La sesion de GLPI expiro. Inicia sesion nuevamente.',
+            statusCode: 401,
+          );
+        }
+        throw GlpiApiException(
+          _extractErrorMessage(response.body, response.statusCode),
+          statusCode: response.statusCode,
+        );
+      } on TimeoutException {
+        throw const GlpiApiException(
+          'GLPI no respondio a tiempo al descargar el documento.',
+        );
+      } on GlpiApiException {
+        rethrow;
+      } on Exception catch (error) {
+        throw GlpiApiException('Error descargando documento: $error');
+      }
+    }, endpoint: uri.toString());
   }
 
   Future<void> deleteItem(String itemType, int id) async {
@@ -564,32 +696,6 @@ class GlpiApiService {
     // Simplemente verificamos que la sesión esté sana antes de buscar
     if (currentSession == null) return combined;
 
-    // PASO 1: Búsqueda Directa por nombres conocidos (como oscar y pipe)
-    // A veces la búsqueda general falla pero la específica no.
-    final knownNames = ['oscar', 'pipe', 'vidanta'];
-    for (var name in knownNames) {
-      try {
-        final res = await searchItemsByCriteria(
-          'Entity',
-          fieldId: 1,
-          value: name,
-          searchType: 'contains',
-        );
-        for (var item in res) {
-          if (item is Map) {
-            final id = (item['2'] ?? item['id'] ?? '').toString();
-            final n = (item['1'] ?? item['name'] ?? item['completename'] ?? '')
-                .toString();
-            if (id.isNotEmpty && n.isNotEmpty) {
-              if (!combined.any((e) => e['id'].toString() == id)) {
-                combined.add({'id': id, 'name': n, 'completename': n});
-              }
-            }
-          }
-        }
-      } catch (_) {}
-    }
-
     // PASO 2: Prueba de múltiples endpoints y formatos
     final endpoints = [
       '/getMyEntities?is_recursive=true',
@@ -608,35 +714,25 @@ class GlpiApiService {
     }
 
     // PASO 3: Extracción desde los datos de sesión (Get Full Session)
-    if (currentSession != null && currentSession.raw != null) {
-      try {
-        final raw = currentSession.raw!;
-        final sessionEntities = raw['session']?['glpiactiveentities'];
-        if (sessionEntities != null) {
-          addUnique(sessionEntities);
-        }
+    try {
+      final raw = currentSession.raw;
+      final sessionEntities = raw['glpiactiveentities'];
+      if (sessionEntities != null) {
+        addUnique(sessionEntities);
+      }
 
-        final profiles = raw['session']?['glpiprofiles'];
-        if (profiles is Map) {
-          for (var profile in profiles.values) {
-            if (profile is Map) {
-              // 1. Entidades directas del perfil
-              if (profile['entities'] != null) {
-                addUnique(profile['entities']);
-              }
-              // 2. Intentar buscar entidades por nombres comunes si el perfil sugiere acceso
-              final profileName =
-                  profile['name']?.toString().toLowerCase() ?? '';
-              if (profileName.contains('admin') ||
-                  profileName.contains('super')) {
-                // Si es admin, intentamos buscar 'oscar' explícitamente en este contexto
-                knownNames.add('oscar');
-              }
+      final profiles = raw['glpiprofiles'];
+      if (profiles is Map) {
+        for (var profile in profiles.values) {
+          if (profile is Map) {
+            // 1. Entidades directas del perfil
+            if (profile['entities'] != null) {
+              addUnique(profile['entities']);
             }
           }
         }
-      } catch (_) {}
-    }
+      }
+    } catch (_) {}
 
     // PASO 3: Motor de búsqueda universal y Jerárquico
     try {
@@ -648,14 +744,12 @@ class GlpiApiService {
         searchType: 'contains',
       );
       for (var item in searched) {
-        if (item is Map) {
-          final id = (item['2'] ?? item['id'] ?? '').toString();
-          final name = (item['1'] ?? item['name'] ?? item['completename'] ?? '')
-              .toString();
-          if (id.isNotEmpty && name.isNotEmpty) {
-            if (!combined.any((e) => e['id'].toString() == id)) {
-              combined.add({'id': id, 'name': name, 'completename': name});
-            }
+        final id = (item['2'] ?? item['id'] ?? '').toString();
+        final name = (item['1'] ?? item['name'] ?? item['completename'] ?? '')
+            .toString();
+        if (id.isNotEmpty && name.isNotEmpty) {
+          if (!combined.any((e) => e['id'].toString() == id)) {
+            combined.add({'id': id, 'name': name, 'completename': name});
           }
         }
       }
@@ -731,6 +825,32 @@ class GlpiApiService {
     await saveConfig(config.value.copyWith(entityId: entityId));
   }
 
+  /// Consulta una ruta HTTP del mismo servidor GLPI usando la sesion activa.
+  /// Esto permite usar plugins sin exponer servicios o llaves internas.
+  Future<dynamic> getPluginJson(String pluginPath) {
+    final normalizedPath = pluginPath.startsWith('/')
+        ? pluginPath
+        : '/$pluginPath';
+    return _performRequest(
+      method: 'GET',
+      url: '$_glpiWebBaseUrl$normalizedPath',
+    );
+  }
+
+  Future<dynamic> postPluginJson(
+    String pluginPath, {
+    Map<String, dynamic>? body,
+  }) {
+    final normalizedPath = pluginPath.startsWith('/')
+        ? pluginPath
+        : '/$pluginPath';
+    return _performRequest(
+      method: 'POST',
+      url: '$_glpiWebBaseUrl$normalizedPath',
+      body: body,
+    );
+  }
+
   Future<dynamic> _performRequest({
     required String method,
     required String url,
@@ -738,6 +858,32 @@ class GlpiApiService {
     String? authorizationHeader,
     GlpiConfig? configOverride,
     bool allowWithoutSession = false,
+    bool retryAfterServiceSessionRefresh = true,
+  }) {
+    final uri = Uri.parse(url);
+    return PerformanceMetrics.instance.measure(
+      _operationForRequest(method, uri),
+      () => _performRequestUnmeasured(
+        method: method,
+        url: url,
+        body: body,
+        authorizationHeader: authorizationHeader,
+        configOverride: configOverride,
+        allowWithoutSession: allowWithoutSession,
+        retryAfterServiceSessionRefresh: retryAfterServiceSessionRefresh,
+      ),
+      endpoint: url,
+    );
+  }
+
+  Future<dynamic> _performRequestUnmeasured({
+    required String method,
+    required String url,
+    Map<String, dynamic>? body,
+    String? authorizationHeader,
+    GlpiConfig? configOverride,
+    bool allowWithoutSession = false,
+    bool retryAfterServiceSessionRefresh = true,
   }) async {
     final activeConfig = configOverride ?? config.value;
     final currentSession = session.value;
@@ -749,23 +895,11 @@ class GlpiApiService {
 
     if (authorizationHeader != null) {
       headers['Authorization'] = authorizationHeader;
-    } else if (currentSession != null && currentSession.sessionToken.isNotEmpty) {
+    } else if (currentSession != null &&
+        currentSession.sessionToken.isNotEmpty) {
       headers['Session-Token'] = currentSession.sessionToken;
     } else if (!allowWithoutSession) {
-      // Intentar reconectar automáticamente
-      if (config.value.userToken.isNotEmpty) {
-        try {
-          await connectWithServiceToken(persistConfig: true);
-          final newSession = session.value;
-          if (newSession != null && newSession.sessionToken.isNotEmpty) {
-            headers['Session-Token'] = newSession.sessionToken;
-          }
-        } catch (_) {
-          throw const GlpiApiException('No existe una sesion activa en GLPI.');
-        }
-      } else {
-        throw const GlpiApiException('No existe una sesion activa en GLPI.');
-      }
+      throw const GlpiApiException('No existe una sesion activa en GLPI.');
     }
 
     final encodedBody = body == null ? null : jsonEncode(body);
@@ -804,23 +938,34 @@ class GlpiApiService {
         return _decodeResponse(response.body);
       }
 
-      // Sesión expirada — intentar reconectar
       if (response.statusCode == 401 && allowWithoutSession == false) {
-        print('--- SESION EXPIRADA, intentando reconectar ---');
-        try {
-          final stored = config.value;
-          if (stored.userToken.isNotEmpty) {
-            await connectWithServiceToken(nextConfig: stored, persistConfig: true);
-          }
-        } catch (_) {}
+        if (currentSession?.authMode == GlpiAuthMode.serviceToken &&
+            retryAfterServiceSessionRefresh &&
+            activeConfig.userToken.trim().isNotEmpty) {
+          await connectWithServiceToken(
+            nextConfig: activeConfig,
+            persistConfig: true,
+          );
+          return _performRequest(
+            method: method,
+            url: url,
+            body: body,
+            authorizationHeader: authorizationHeader,
+            configOverride: configOverride,
+            allowWithoutSession: allowWithoutSession,
+            retryAfterServiceSessionRefresh: false,
+          );
+        }
+        session.value = null;
+        throw const GlpiApiException(
+          'La sesion de GLPI expiro. Inicia sesion nuevamente.',
+          statusCode: 401,
+        );
       }
 
-      // Log detallado para desarrollo/soporte
-      print('--- ERROR API GLPI ---');
-      print('URL: $url');
-      print('Status: ${response.statusCode}');
-      print('Body: ${response.body}');
-      print('----------------------');
+      if (kDebugMode) {
+        debugPrint('GLPI $method ${uri.path}: HTTP ${response.statusCode}');
+      }
 
       throw GlpiApiException(
         _extractErrorMessage(response.body, response.statusCode),
@@ -835,6 +980,44 @@ class GlpiApiService {
         'No fue posible comunicar la app con GLPI en $url. $error',
       );
     }
+  }
+
+  String _operationForRequest(String method, Uri uri) {
+    final path = uri.path.toLowerCase();
+    final verb = method.toLowerCase();
+    if (path.endsWith('/initsession')) return 'login';
+    if (path.endsWith('/killsession')) return 'logout';
+    if (path.contains('/search/user')) return 'users.search';
+    if (path.contains('/user/')) return 'users.$verb';
+    if (path.endsWith('/user')) return 'users.$verb';
+    if (path.contains('/item_ticket')) return 'receipt.item_ticket.$verb';
+    if (path.contains('/ticket_user')) return 'receipt.ticket_user.$verb';
+    if (path.contains('/document_item')) {
+      return 'receipt.document_item.$verb';
+    }
+    if (path.contains('/document')) return 'receipt.document.$verb';
+    if (path.contains('/ticket')) return 'receipt.ticket.$verb';
+    if (path.contains('/log')) return 'history.$verb';
+    if (path.contains('/search/')) return 'search.$verb';
+    const catalogPaths = <String>[
+      '/location',
+      '/entity',
+      '/state',
+      '/manufacturer',
+      '/model',
+      '/usertitle',
+    ];
+    if (catalogPaths.any(path.contains)) return 'catalog.$verb';
+    const assetPaths = <String>[
+      '/computer',
+      '/monitor',
+      '/printer',
+      '/phone',
+      '/peripheral',
+      '/networkequipment',
+    ];
+    if (assetPaths.any(path.contains)) return 'inventory.$verb';
+    return 'glpi.$verb';
   }
 
   dynamic _decodeResponse(String body) {
@@ -882,7 +1065,8 @@ class GlpiApiService {
         }
       } on GlpiApiException catch (error) {
         lastError = error;
-        if (error.statusCode == 401 || error.statusCode == 400) {
+        if ((error.statusCode == 401 || error.statusCode == 400) &&
+            candidate.toLowerCase().contains('/apirest.php')) {
           break;
         }
       }
@@ -896,7 +1080,12 @@ class GlpiApiService {
     var cleaned = rawUrl.trim().replaceAll(RegExp(r'\/+$'), '');
     if (cleaned.isEmpty) return const [];
     if (!cleaned.startsWith('http://') && !cleaned.startsWith('https://')) {
-      cleaned = 'http://$cleaned';
+      final lower = cleaned.toLowerCase();
+      final isLoopback =
+          lower.startsWith('localhost') ||
+          lower.startsWith('127.0.0.1') ||
+          lower.startsWith('[::1]');
+      cleaned = '${isLoopback ? 'http' : 'https'}://$cleaned';
     }
 
     final candidates = <String>[];
@@ -925,12 +1114,12 @@ class GlpiApiService {
     };
 
     for (final base in bases.where((value) => value.isNotEmpty)) {
-      addCandidate('$base/api.php/v2.2');
-      addCandidate('$base/glpi/api.php/v2.2');
       addCandidate('$base/apirest.php');
       addCandidate('$base/glpi/apirest.php');
       addCandidate('$base/api.php/v1');
       addCandidate('$base/glpi/api.php/v1');
+      addCandidate('$base/api.php/v2.2');
+      addCandidate('$base/glpi/api.php/v2.2');
     }
 
     return candidates;
@@ -940,10 +1129,6 @@ class GlpiApiService {
     required String apiUrl,
     required dynamic sessionPayload,
     required GlpiAuthMode authMode,
-    String? actingLogin,
-    String? actingDisplayName,
-    String? forcedProfileName,
-    bool forceSuperAdmin = false,
   }) {
     final sessionData = sessionPayload is Map<String, dynamic>
         ? Map<String, dynamic>.from(
@@ -957,27 +1142,21 @@ class GlpiApiService {
         ? Map<String, dynamic>.from(sessionData['glpiactiveprofile'] as Map)
         : <String, dynamic>{};
 
-    final profileName =
-        forcedProfileName ?? profileData['name']?.toString() ?? 'Usuario';
+    final profileName = profileData['name']?.toString() ?? 'Usuario';
     final loginName =
-        actingLogin ??
         sessionData['glpiname']?.toString() ??
         config.value.lastLoginName ??
         config.value.alias;
-    final displayName =
-        actingDisplayName ??
-        _firstNonEmpty([
-          sessionData['glpifriendlyname'],
-          '${sessionData['glpifirstname'] ?? ''} ${sessionData['glpirealname'] ?? ''}'
-              .trim(),
-          loginName,
-        ], fallback: loginName);
+    final displayName = _firstNonEmpty([
+      sessionData['glpifriendlyname'],
+      '${sessionData['glpifirstname'] ?? ''} ${sessionData['glpirealname'] ?? ''}'
+          .trim(),
+      loginName,
+    ], fallback: loginName);
 
-    final canManageAssets =
-        forceSuperAdmin || _rightValue(profileData['computer']) > 1;
-    final canManageReceipts =
-        forceSuperAdmin || _rightValue(profileData['ticket']) > 1;
-    final canManageUsers = forceSuperAdmin;
+    final canManageAssets = _rightValue(profileData['computer']) > 1;
+    final canManageReceipts = _rightValue(profileData['ticket']) > 1;
+    final canManageUsers = _rightValue(profileData['user']) > 1;
 
     return GlpiSession(
       apiUrl: apiUrl,
@@ -990,7 +1169,7 @@ class GlpiApiService {
       activeEntityName: _extractActiveEntityName(sessionData),
       activeEntityId: _extractActiveEntityId(sessionData),
       authMode: authMode,
-      isBootstrap: forceSuperAdmin || authMode == GlpiAuthMode.bootstrap,
+      isBootstrap: false,
       canManageAssets: canManageAssets,
       canManageReceipts: canManageReceipts,
       canManageUsers: canManageUsers,
@@ -1060,5 +1239,10 @@ class GlpiApiService {
       throw const GlpiApiException('No existe una sesion activa en GLPI.');
     }
     return currentSession.apiUrl;
+  }
+
+  String get _glpiWebBaseUrl {
+    final apiUrl = _sessionApiUrl.replaceFirst(RegExp(r'/+$'), '');
+    return apiUrl.replaceFirst(RegExp(r'/apirest\.php$'), '');
   }
 }
